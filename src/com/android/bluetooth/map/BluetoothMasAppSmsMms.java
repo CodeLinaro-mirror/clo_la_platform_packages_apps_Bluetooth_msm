@@ -1016,8 +1016,8 @@ public class BluetoothMasAppSmsMms extends BluetoothMasAppIf {
     /**
      * Obtain the MMS message Date
      */
-    private String getMmsMsgDate(long msgID) {
-        String text = "0";
+    private Date getMmsMsgDate(long msgID) {
+        long  date = 0;
         String whereClause = " _id= " + msgID;
         Uri uri = Uri.parse("content://mms/");
         ContentResolver cr = mContext.getContentResolver();
@@ -1025,11 +1025,12 @@ public class BluetoothMasAppSmsMms extends BluetoothMasAppIf {
         if (cursor != null) {
             if (cursor.moveToFirst()) {
                 int dateInd = cursor.getColumnIndex("date");
-                text = cursor.getString(dateInd);
+                date = 1000 * cursor.getLong(dateInd);
             }
             cursor.close();
         }
-        return text;
+        if (V) Log.v(TAG, "DATE:millisces "+ date);
+        return new Date(date);
 
     }
 
@@ -1329,8 +1330,7 @@ public class BluetoothMasAppSmsMms extends BluetoothMasAppIf {
                 }
             }
             StringBuilder sb = new StringBuilder();
-            Date date = new Date(Integer.valueOf(getMmsMsgDate(msgID)));
-            sb.append("Date: ").append(date.toString()).append("\r\n");
+            sb.append("Date: ").append(getMmsMsgDate(msgID).toString()).append("\r\n");
 
             boolean MIME = true;
             boolean msgFormat = MIME;
@@ -1787,6 +1787,7 @@ public class BluetoothMasAppSmsMms extends BluetoothMasAppIf {
     private String bldSmsBmsg(long msgHandle, Context context, Cursor cr,
                 BluetoothMasAppParams bluetoothMasAppParams) {
         String str = null;
+        int body_length = 0;
         if (cr.getCount() > 0) {
             cr.moveToFirst();
             String containingFolder = getContainingFolder(msgHandle);
@@ -1840,16 +1841,36 @@ public class BluetoothMasAppSmsMms extends BluetoothMasAppIf {
                 smsBody = getSMSDeliverPdu(smsBodyUnicode, cr.getString(cr.getColumnIndex("date")),
                         vcard.tel);
             }
-
-            bmsg.setBody_length(22 + smsBody.length());
-
+            if (V) {
+              Log.v(TAG, "Unicode String Length :: " + smsBody.length());
+            }
+            try {
+               switch ((int)bluetoothMasAppParams.Charset) {
+               case 1:
+                   byte[] b = smsBody.getBytes("UTF-8");
+                   body_length = b.length;
+                   break;
+               case 0:
+               default:
+                   body_length = smsBody.length();
+                   break;
+               }
+            }catch (Exception e) {
+               if (V) {
+                   Log.v(TAG, "Exception::Getting String UTF-8 Length:: " + smsBody.length());
+               }
+               body_length = smsBody.length();
+            }
+            if (V) {
+               Log.v(TAG, "BT SMS Total length :: 22 + " + body_length);
+            }
+            bmsg.setBody_length(22 + body_length);
             bmsg.setBody_msg(smsBody);
             cr.close();
-
             // Send a bMessage
-            if (V){
-                Log.v(TAG, "bMessageSMS test\n");
-                Log.v(TAG, "=======================\n\n");
+           if (V){
+               Log.v(TAG, "bMessageSMS test\n");
+               Log.v(TAG, "=======================\n\n");
             }
             str = MapUtils.toBmessageSMS(bmsg);
         }
@@ -2243,10 +2264,8 @@ public class BluetoothMasAppSmsMms extends BluetoothMasAppIf {
                     }
                 }
 
-                String datetime = getMmsMsgDate(msgId);
                 Time time = new Time();
-                Date dt = new Date(Long.valueOf(datetime));
-                time.set((dt.getTime() * 1000));
+                time.set(getMmsMsgDate(msgId).getTime());
 
                 String datetimeStr = time.toString().substring(0, 15);
 
