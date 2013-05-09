@@ -211,6 +211,7 @@ public class Constants {
         "application/msword",
         "application/vnd.ms-powerpoint",
         "application/pdf",
+        "*/*",
     };
 
     /**
