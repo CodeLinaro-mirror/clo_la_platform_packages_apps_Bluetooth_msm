@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2008-2009, Motorola, Inc.
- * Copyright (c) 2010-2012, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2010-2013, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -660,7 +660,7 @@ public class BluetoothBppTransfer implements BluetoothOppBatch.BluetoothOppBatch
             updateValues.put(BluetoothShare.STATUS, info.mStatus);
 
             BluetoothOppSendFileInfo fileInfo = BluetoothOppSendFileInfo.generateFileInfo(mContext,
-                    info.mUri, info.mMimetype, info.mDestination);
+                    info.mUri, info.mMimetype);
             if (fileInfo.mFileName != null) {
                 updateValues.put(BluetoothShare.FILENAME_HINT, fileInfo.mFileName);
                 updateValues.put(BluetoothShare.TOTAL_BYTES, fileInfo.mLength);
@@ -997,10 +997,9 @@ public class BluetoothBppTransfer implements BluetoothOppBatch.BluetoothOppBatch
         if(docFormats != null){
             if (V) Log.v(TAG, "Printer supports doc format: " + docFormats);
             String currFileType = mBatch.getPendingShare().mMimetype;
-            String currUriName =  mBatch.getPendingShare().mUri;
-            if (V) Log.v(TAG, "File Type: " + currFileType + "\r\nFile Name: "+ currUriName);
+            Uri u =  mBatch.getPendingShare().mUri;
+            if (V) Log.v(TAG, "File Type: " + currFileType + "\r\nFile Name: "+ u);
             String fileName = null;
-            Uri u = Uri.parse(currUriName);
             String scheme = u.getScheme();
             if(V) Log.v(TAG,"Scheme = " + scheme);
             if (scheme.equals("content")) {
