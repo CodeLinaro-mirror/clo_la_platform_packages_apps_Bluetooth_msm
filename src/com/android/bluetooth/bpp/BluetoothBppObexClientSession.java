@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2008-2009, Motorola, Inc.
- * Copyright (c) 2010-2012, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2010-2013, The Linux Foundation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions are
@@ -451,7 +451,7 @@ public class BluetoothBppObexClientSession{
             if (V) Log.v(TAG, "Client thread processShareInfo() " + mInfo.mId);
 
             BluetoothOppSendFileInfo fileInfo = BluetoothOppSendFileInfo.generateFileInfo(
-                        mContext1, mInfo.mUri, mInfo.mMimetype, mInfo.mDestination);
+                        mContext1, mInfo.mUri, mInfo.mMimetype);
             if (fileInfo.mFileName == null || fileInfo.mLength == 0) {
                 if (V) Log.v(TAG, "BluetoothOppSendFileInfo get invalid file");
                 Constants.updateShareStatus(mContext1, mInfo.mId, fileInfo.mStatus);
@@ -760,7 +760,7 @@ public class BluetoothBppObexClientSession{
             appParam[5] = bs.bppJobId[0];
             request.setHeader(HeaderSet.APPLICATION_PARAMETER, appParam);
 
-            applyRemoteDeviceQuirks(request, fileInfo);
+            applyRemoteDeviceQuirks(request, mInfo.mDestination, fileInfo.mFileName);
 
             Constants.updateShareStatus(mContext1, mInfo.mId, BluetoothShare.STATUS_RUNNING);
 
@@ -990,8 +990,7 @@ public class BluetoothBppObexClientSession{
     }
 
     public static void applyRemoteDeviceQuirks(HeaderSet request,
-                                                     BluetoothOppSendFileInfo info) {
-        String address = info.mDestAddr;
+                                                     String address, String filename) {
         if (address == null) {
             return;
         }
@@ -1000,7 +999,6 @@ public class BluetoothBppObexClientSession{
             // Rejects filenames with more than one '.'. Rename to '_'.
             // for example: 'a.b.jpg' -> 'a_b.jpg'
             //      'abc.jpg' NOT CHANGED
-            String filename = info.mFileName;
 
             char[] c = filename.toCharArray();
             boolean firstDot = true;
