@@ -72,6 +72,7 @@ public class BluetoothOppReceiveFileInfo {
 
     public String mData;
 
+    private static boolean mIsTFCardUserd = false;
     public BluetoothOppReceiveFileInfo(String data, long length, int status) {
         mData = data;
         mStatus = status;
@@ -118,12 +119,24 @@ public class BluetoothOppReceiveFileInfo {
         if (Environment.getExternalStorageState().equals(Environment.MEDIA_MOUNTED)) {
             String root = Environment.getExternalStorageDirectory().getPath();
             base = new File(root + Constants.DEFAULT_STORE_SUBDIR);
-            if (!base.isDirectory() && !base.mkdir()) {
+            if (!base.exists() && !base.mkdir()) {
                 if (D) Log.d(Constants.TAG, "Receive File aborted - can't create base directory "
                             + base.getPath());
                 return new BluetoothOppReceiveFileInfo(BluetoothShare.STATUS_FILE_ERROR);
             }
             stat = new StatFs(base.getPath());
+            mIsTFCardUserd = true;
+        }else if (Environment.getInternalStorageState().equals(Environment.MEDIA_MOUNTED)) {
+            String root = Environment.getInternalStorageDirectory().getPath();
+            base = new File(root + Constants.DEFAULT_STORE_SUBDIR);
+            if (!base.exists() && !base.mkdir()) {
+                if (D) Log.d(Constants.TAG, "Receive File aborted - can't create base directory "
+                            + base.getPath());
+                return new BluetoothOppReceiveFileInfo(BluetoothShare.STATUS_FILE_ERROR);
+            }
+            stat = new StatFs(base.getPath());
+            mIsTFCardUserd = false;
+            if (D) Log.d(Constants.TAG, "stat "+stat);
         } else {
             if (D) Log.d(Constants.TAG, "Receive File aborted - no external storage");
             return new BluetoothOppReceiveFileInfo(BluetoothShare.STATUS_ERROR_NO_SDCARD);
@@ -135,11 +148,34 @@ public class BluetoothOppReceiveFileInfo {
          * system by a few blocks).
          */
         if (stat.getBlockSize() * ((long)stat.getAvailableBlocks() - 4) < length) {
+            if(mIsTFCardUserd) {
+                StatFs phoneStat = null;
+                if(Environment.getInternalStorageState().equals(Environment.MEDIA_MOUNTED)){
+                String root = Environment.getInternalStorageDirectory().getPath();
+                    base = new File(root + Constants.DEFAULT_STORE_SUBDIR);
+                    mIsTFCardUserd = false;
+                    if(D)Log.d(Constants.TAG,"SD card is full,now store the file in the inner storage!the file path is " + base.getPath());
+                    if(!base.exists() && !base.mkdir()) {
+                        if (D) Log.d(Constants.TAG, "Receive File aborted - can't create base directory ");
+                        return new BluetoothOppReceiveFileInfo(BluetoothShare.STATUS_FILE_ERROR);
+                    }
+                    phoneStat = new StatFs(base.getPath());
+                    if(phoneStat.getBlockSize() * ((long)phoneStat.getAvailableBlocks() - 4) < length) {
+                        if(D) Log.d(Constants.TAG, "Receive File aborted - not enough free " +
+                                "space in sdcard and not enough free space in phone usb");
+                        return new BluetoothOppReceiveFileInfo(BluetoothShare.STATUS_FILE_ERROR);
+                    }
+                }else {
+                    if(D) Log.d(Constants.TAG, "Receive File aborted - not enough free space in sdcard and no phone usb");
+                    return new BluetoothOppReceiveFileInfo(BluetoothShare.STATUS_ERROR_SDCARD_FULL);
+                }
+            }else {
             if (D) Log.d(Constants.TAG, "Receive File aborted - not enough free space");
             return new BluetoothOppReceiveFileInfo(BluetoothShare.STATUS_ERROR_SDCARD_FULL);
         }
-
+        }
         filename = choosefilename(hint);
+        if(D) Log.d(Constants.TAG,"the file store path is right,now check the file, the hint is " + hint + ",the file name is " + filename);
         if (filename == null) {
             // should not happen. It must be pre-rejected
             return new BluetoothOppReceiveFileInfo(BluetoothShare.STATUS_FILE_ERROR);
@@ -209,8 +245,13 @@ public class BluetoothOppReceiveFileInfo {
         try {
             File receiveFile = new File(uniqueFileName);
             if (sDesiredStoragePath == null) {
+                if(mIsTFCardUserd){
                 sDesiredStoragePath = Environment.getExternalStorageDirectory().getPath() +
                     Constants.DEFAULT_STORE_SUBDIR;
+                }else{
+                    sDesiredStoragePath = Environment.getInternalStorageDirectory().getPath() +
+                        Constants.DEFAULT_STORE_SUBDIR;
+                }
             }
             String canonicalPath = receiveFile.getCanonicalPath();
 

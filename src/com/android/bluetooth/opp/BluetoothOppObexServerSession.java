@@ -326,8 +326,8 @@ public class BluetoothOppObexServerSession extends ServerRequestHandler implemen
                 if (V) Log.v(TAG, "Local Device SRM: Incapable");
                 ((ServerOperation)op).mSrmServerSession.setLocalSrmStatus(ObexHelper.LOCAL_SRM_DISABLED);
             }
-
-            if (length == null ||  length == 0) {
+            //delete limit of file length
+            if (length == null /*||  length == 0*/) {
                 if (D) Log.w(TAG, "length is 0, reject the transfer");
                 pre_reject = true;
                 obexResponse = ResponseCodes.OBEX_HTTP_LENGTH_REQUIRED;

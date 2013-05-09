@@ -62,6 +62,7 @@ import android.app.PendingIntent;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.content.Intent;
+import com.android.bluetooth.R;
 
 /**
  * This class runs as an OBEX client
@@ -376,11 +377,11 @@ public class BluetoothOppObexClientSession implements BluetoothOppObexSession {
         private BluetoothOppSendFileInfo processShareInfo() {
             if (V) Log.v(TAG, "Client thread processShareInfo() " + mInfo.mId);
             int icon = android.R.drawable.stat_sys_upload;
-            CharSequence tickerText = "Preparing Bluetooth Share";
             long when = System.currentTimeMillis();
             Context context = mContext1;
-            CharSequence contentTitle = "Bluetooth Share";
-            CharSequence contentText = "Preparing...";
+            CharSequence tickerText = (CharSequence)mContext.getString(R.string.bt_sharing);
+            CharSequence contentTitle = (CharSequence)mContext.getString(R.string.bt_share);
+            CharSequence contentText = (CharSequence)mContext.getString(R.string.bt_preparing);
 
             Notification n = new Notification(icon, tickerText, when);
 
