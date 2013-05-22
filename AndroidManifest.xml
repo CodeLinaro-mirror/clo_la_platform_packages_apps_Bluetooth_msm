@@ -309,6 +309,7 @@
            android:name=".hfp.BluetoothHeadsetReceiver">
            <intent-filter>
                <action android:name="android.bluetooth.adapter.action.STATE_CHANGED"/>
+               <action android:name="com.motorola.intent.action.BOOT_COMPLETE_RECEIVED"/>
            </intent-filter>
        </receiver>
     </application>
