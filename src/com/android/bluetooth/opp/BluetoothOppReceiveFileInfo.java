@@ -145,11 +145,12 @@ public class BluetoothOppReceiveFileInfo {
          * the file. Put a bit of margin (in case creating the file grows the
          * system by a few blocks).
          */
+         
         if (stat.getBlockSize() * ((long)stat.getAvailableBlocks() - 4) < length) {
             if(mIsTFCardUserd) {
                 StatFs phoneStat = null;
                 if(Environment.getInternalStorageState().equals(Environment.MEDIA_MOUNTED)){
-                String root = Environment.getInternalStorageDirectory().getPath();
+                    String root = Environment.getInternalStorageDirectory().getPath();
                     base = new File(root + Constants.DEFAULT_STORE_SUBDIR);
                     mIsTFCardUserd = false;
                     if(D)Log.d(Constants.TAG,"SD card is full,now store the file in the inner storage!the file path is " + base.getPath());
@@ -161,7 +162,7 @@ public class BluetoothOppReceiveFileInfo {
                     if(phoneStat.getBlockSize() * ((long)phoneStat.getAvailableBlocks() - 4) < length) {
                         if(D) Log.d(Constants.TAG, "Receive File aborted - not enough free " +
                                 "space in sdcard and not enough free space in phone usb");
-                        return new BluetoothOppReceiveFileInfo(BluetoothShare.STATUS_FILE_ERROR);
+                        return new BluetoothOppReceiveFileInfo(BluetoothShare.STATUS_ERROR_SDCARD_FULL);
                     }
                 }else {
                     if(D) Log.d(Constants.TAG, "Receive File aborted - not enough free space in sdcard and no phone usb");

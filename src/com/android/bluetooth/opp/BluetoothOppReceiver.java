@@ -271,7 +271,11 @@ public class BluetoothOppReceiver extends BroadcastReceiver {
                     toastMsg = context.getString(R.string.notification_sent_fail,
                             transInfo.mFileName);
                 } else if (transInfo.mDirection == BluetoothShare.DIRECTION_INBOUND) {
-                    toastMsg = context.getString(R.string.download_fail_line1);
+                    if(BluetoothShare.STATUS_ERROR_SDCARD_FULL == transInfo.mStatus){
+                        toastMsg = context.getString(R.string.download_fail_line1) + " " + context.getString(R.string.bt_sm_2_1,transInfo.mDeviceName);
+                    }else{
+                        toastMsg = context.getString(R.string.download_fail_line1);
+                    }
                 }
             }
 
