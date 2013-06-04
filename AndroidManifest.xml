@@ -28,6 +28,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.BLUETOOTH" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <uses-permission android:name="android.permission.BLUETOOTH_STACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
@@ -312,5 +313,11 @@
                <action android:name="android.intent.action.BOOT_COMPLETED"/>
            </intent-filter>
        </receiver>
+       <service android:name="com.android.bluetooth.hogp.BluetoothHogpManager"
+           android:exported="true">
+           <intent-filter>
+               <action android:name="android.server.IHogpDevice"/>
+           </intent-filter>
+        </service>
     </application>
 </manifest>

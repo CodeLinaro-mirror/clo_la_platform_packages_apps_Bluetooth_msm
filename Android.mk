@@ -9,6 +9,9 @@ LOCAL_SRC_FILES := $(call all-java-files-under, src)
 
 LOCAL_PACKAGE_NAME := Bluetooth
 
+LOCAL_JNI_SHARED_LIBRARIES := libuhid_jni
+LOCAL_REQUIRED_MODULES := libuhid_jni
+
 LOCAL_JAVA_LIBRARIES := javax.btobex
 LOCAL_JAVA_LIBRARIES += mms-common
 LOCAL_JAVA_LIBRARIES += telephony-common
