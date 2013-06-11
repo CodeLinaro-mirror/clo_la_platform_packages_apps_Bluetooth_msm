@@ -38,7 +38,7 @@ import android.util.Log;
 public class BluetoothHeadsetReceiver extends BroadcastReceiver {
     private static final String TAG = "BluetoothHeadsetReceiver";
     private static boolean started = false;
-    public static final String BOOT_COMPLETE = "com.motorola.intent.action.BOOT_COMPLETE_RECEIVED";
+    public static final String BOOT_COMPLETE = "android.intent.action.BOOT_COMPLETED";
     @Override
     public void onReceive(Context context, Intent intent) {
         Log.d(TAG, "BluetoothHeadsetReceiver onReceive :" + intent.getAction());
