@@ -1581,7 +1581,6 @@ public class BluetoothHandsfree {
             return true;
         }
 
-        mA2dpSuspended = false;
         mPendingScoForA2dp = false;
         mPendingA2dpResume = false;
         if ( mA2dpState == BluetoothA2dp.STATE_PLAYING) {
