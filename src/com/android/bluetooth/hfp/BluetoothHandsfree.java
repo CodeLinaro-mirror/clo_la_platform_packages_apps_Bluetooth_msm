@@ -413,7 +413,17 @@ public class BluetoothHandsfree {
                 if (oldState == BluetoothA2dp.STATE_NOT_PLAYING) {
                     oldState = BluetoothProfile.STATE_CONNECTED;
                 }
+
                 updateA2dpState(device, state, oldState);
+
+                // When call state is not IDLE and A2dp state is playing, we
+                // suspend stream. This replaces the suspendSinkNative native
+                // call in BluetoothA2dpService.java
+                if ((mPhoneState.getCallState() != HeadsetHalConstants.CALL_STATE_IDLE)
+                                 && (state == BluetoothA2dp.STATE_PLAYING)) {
+                    log("Call state not idle and A2dp state is playing, suspending sink");
+                    mA2dpSuspended = mA2dp.suspendSink(mA2dpDevice);
+                }
             } else if (intent.getAction().equals(BluetoothDevice.ACTION_CONNECTION_ACCESS_REPLY)) {
                 mPhonebook.handleAccessPermissionResult(intent);
             }
@@ -695,17 +705,19 @@ public class BluetoothHandsfree {
          synchronized (ScoSocketDisconnectThread.class) {
              if (mConnectedSco == null) {
                  if (DBG) Log.d(TAG,"SCO audio is already disconnected");
-                 if (!mPendingScoForA2dp) {
-                     if (mA2dpSuspended) {
-                         if (DBG) log("resuming A2DP stream after SCO disconnect");
-                         mA2dp.resumeSink(mA2dpDevice);
-                         mA2dpSuspended = false;
+                     if (mPhoneState.getCallState() != HeadsetHalConstants.CALL_STATE_INCOMING) {
+                         if (!mPendingScoForA2dp) {
+                             if (mA2dpSuspended) {
+                                 if (DBG) log("resuming A2DP stream after SCO disconnect");
+                                 mA2dp.resumeSink(mA2dpDevice);
+                                 mA2dpSuspended = false;
+                             }
+                         } else { // already suspendSink is in progress, so wait for issuing resume
+                             mPendingA2dpResume = true;
+                         }
+                         mPendingScoForA2dp = false;
                      }
-                 } else { // already suspendSink is in progress, so wait for issuing resume
-                     mPendingA2dpResume = true;
-                 }
-                 mPendingScoForA2dp = false;
-                 return;
+                     return;
              }
 
              if (mDisconnectScoThread == null) {
@@ -1303,6 +1315,15 @@ public class BluetoothHandsfree {
                         } else {
                             log("Incoming call is rejected or CHLD=1 executed");
                             sendCallsetupCiev(HeadsetHalConstants.CALLSETUP_CIEV_IDLE);
+                            // Telephony doesn't request for audiofocus for incoming call
+                            // when call volume is zero. In such case, we resume sink
+                            // if we have suspended it.
+                            if (mA2dpSuspended &&
+                                 (mAudioManager.getStreamVolume(AudioManager.STREAM_RING) == 0)) {
+                                log("Resuming sink, ringtone volume is 0");
+                                mA2dp.resumeSink(mA2dpDevice);
+                                mA2dpSuspended = false;
+                            }
                         }
                         break;
                     case  HeadsetHalConstants.CALL_STATE_DIALING:
