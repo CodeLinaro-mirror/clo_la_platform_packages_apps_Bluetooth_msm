@@ -32,10 +32,14 @@
 
 package com.android.bluetooth.pbap;
 
+import android.app.ActivityManagerNative;
 import android.bluetooth.BluetoothAdapter;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Binder;
+import android.os.RemoteException;
+import android.os.UserHandle;
 import android.util.Log;
 
 public class BluetoothPbapReceiver extends BroadcastReceiver {
@@ -46,12 +50,32 @@ public class BluetoothPbapReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        String action = intent.getAction();
+        try {
+            if (UserHandle.getUserId(Binder.getCallingUid()) != ActivityManagerNative.getDefault().getCurrentUser().id) {
+                if (action.equals(BluetoothAdapter.ACTION_STATE_CHANGED)) {
+                    int state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR);
+                    if (state == BluetoothAdapter.STATE_OFF) {
+                        Log.v(TAG,"Stopping Service from Previous user "
+                            + UserHandle.getUserId(Binder.getCallingUid()) + " Current User logged on is "
+                            + ActivityManagerNative.getDefault().getCurrentUser().id);
+                        context.stopService(new Intent(context, BluetoothPbapService.class));
+                        return;
+                    }
+                }
+                Log.v(TAG,"Broadcast Receiver for different user " + UserHandle.getUserId(Binder.getCallingUid()) +
+                    " Current User logged on is " + ActivityManagerNative.getDefault().getCurrentUser().id);
+                return;
+            }
+        } catch (RemoteException re) {
+            Log.e(TAG, "Unable to retrieve current user");
+        }
+
         if (V) Log.v(TAG, "PbapReceiver onReceive: " + intent.getAction());
 
         Intent in = new Intent();
         in.putExtras(intent);
         in.setClass(context, BluetoothPbapService.class);
-        String action = intent.getAction();
         in.putExtra("action", action);
         boolean startService = true;
         if (action.equals(BluetoothAdapter.ACTION_STATE_CHANGED)) {
