@@ -222,6 +222,7 @@ class BluetoothOppNotification {
         // notifications
         if (cursor.getCount() > 0) {
             mUpdateCompleteNotification = false;
+            BluetoothOppUtility.setBluetoothOppRunningStatus(mContext,BluetoothOppUtility.BLUETOOTH_OPP_RUNNING);
         } else {
             mUpdateCompleteNotification = true;
         }

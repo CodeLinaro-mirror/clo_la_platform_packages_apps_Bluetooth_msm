@@ -75,6 +75,10 @@
                 <!--action android:name="android.intent.action.BOOT_COMPLETED" /-->
                 <action android:name="android.btopp.intent.action.OPEN_RECEIVED_FILES" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_UNMOUNTED" />
+                <data android:scheme="file"/>
+            </intent-filter>
         </receiver>
          <receiver
             android:process="@string/process"

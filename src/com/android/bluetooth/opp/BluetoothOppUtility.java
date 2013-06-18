@@ -53,6 +53,8 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
+import android.provider.Settings;
+
 /**
  * This class has some utilities for Opp application;
  */
@@ -60,6 +62,12 @@ public class BluetoothOppUtility {
     private static final String TAG = "BluetoothOppUtility";
     private static final boolean D = Constants.DEBUG;
     private static final boolean V = Constants.VERBOSE;
+
+
+    private static final String SECURE_SETTINGS_BLUETOOTH_OPP_RUNNING="bluetooth_opp_running";
+    public static final String BLUETOOTH_OPP_RUNNING = "1";
+    public static final String BLUETOOTH_OPP_NOT_RUNNING = "0";
+
 
     public static BluetoothOppTransferInfo queryRecord(Context context, Uri uri) {
         BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
@@ -353,5 +361,10 @@ public class BluetoothOppUtility {
         if (V) Log.v(TAG, "Insert contentUri: " + contentUri + "  to device: " +
                 transInfo.mDeviceName);
     }
-
+    public static void setBluetoothOppRunningStatus(Context context,String sValue){
+        Settings.Secure.putString(context.getContentResolver(), SECURE_SETTINGS_BLUETOOTH_OPP_RUNNING,sValue);
+    }
+    public static String getBluetoothOppRunningStatus(Context context){
+        return  Settings.Secure.getString(context.getContentResolver(), SECURE_SETTINGS_BLUETOOTH_OPP_RUNNING);
+    }
 }

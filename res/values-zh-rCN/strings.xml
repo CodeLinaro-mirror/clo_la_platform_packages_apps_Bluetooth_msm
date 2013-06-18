@@ -117,4 +117,5 @@
     <string name="bt_sharing">"蓝牙共享准备中"</string>
     <string name="bt_share">"蓝牙共享"</string>
     <string name="bt_preparing">"准备中..."</string>
+    <string name="bt_share_error_for_storage_umount">"蓝牙共享终止，存储设备被卸载"</string>
 </resources>

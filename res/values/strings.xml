@@ -234,5 +234,5 @@
     <string name="bt_sharing">"Preparing Bluetooth Share"</string>
     <string name="bt_share">"Bluetooth Share"</string>
     <string name="bt_preparing">"Preparing..."</string>
-
+    <string name="bt_share_error_for_storage_umount">"bt share stopped for storage umounted!"</string>
 </resources>

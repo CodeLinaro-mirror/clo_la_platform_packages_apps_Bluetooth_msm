@@ -163,7 +163,7 @@ public class BluetoothOppReceiveFileInfo {
                     if(phoneStat.getBlockSize() * ((long)phoneStat.getAvailableBlocks() - 4) < length) {
                         if(D) Log.d(Constants.TAG, "Receive File aborted - not enough free " +
                                 "space in sdcard and not enough free space in phone usb");
-                        return new BluetoothOppReceiveFileInfo(BluetoothShare.STATUS_FILE_ERROR);
+                        return new BluetoothOppReceiveFileInfo(BluetoothShare.STATUS_ERROR_SDCARD_FULL);
                     }
                 }else {
                     if(D) Log.d(Constants.TAG, "Receive File aborted - not enough free space in sdcard and no phone usb");
