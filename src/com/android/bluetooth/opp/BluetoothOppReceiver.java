@@ -288,5 +288,14 @@ public class BluetoothOppReceiver extends BroadcastReceiver {
                 Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show();
             }
         }
+        if (action.equals(Intent.ACTION_MEDIA_UNMOUNTED)){
+            String sBTOppRunStatus = BluetoothOppUtility.getBluetoothOppRunningStatus(context);
+            if(sBTOppRunStatus != null){
+                if(sBTOppRunStatus.equals(BluetoothOppUtility.BLUETOOTH_OPP_RUNNING)){
+                    Toast.makeText(context, R.string.bt_share_error_for_storage_umount, Toast.LENGTH_SHORT).show();
+                    BluetoothOppUtility.setBluetoothOppRunningStatus(context,BluetoothOppUtility.BLUETOOTH_OPP_NOT_RUNNING);
+                }
+            }
+        } 
     }
 }

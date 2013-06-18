@@ -86,7 +86,6 @@ class BluetoothOppNotification {
 
     static final String WHERE_CONFIRM_NOTIFY = BluetoothShare.USER_CONFIRMATION + " == '"
             + BluetoothShare.USER_CONFIRMATION_NOTIFY + "'" + " AND " + visible;
-
     public NotificationManager mNotificationMgr;
 
     private Context mContext;
@@ -104,7 +103,6 @@ class BluetoothOppNotification {
     private boolean mUpdateCompleteNotification = true;
 
     private int mActiveNotificationId = 0;
-
     /**
      * This inner class is used to describe some properties for one transfer.
      */
@@ -184,7 +182,6 @@ class BluetoothOppNotification {
               }
          }
     };
-
     private class NotificationUpdateThread extends Thread {
 
         public NotificationUpdateThread() {
@@ -222,6 +219,7 @@ class BluetoothOppNotification {
         // notifications
         if (cursor.getCount() > 0) {
             mUpdateCompleteNotification = false;
+            BluetoothOppUtility.setBluetoothOppRunningStatus(mContext,BluetoothOppUtility.BLUETOOTH_OPP_RUNNING);
         } else {
             mUpdateCompleteNotification = true;
         }
@@ -531,4 +529,5 @@ class BluetoothOppNotification {
         }
         cursor.close();
     }
+
 }
