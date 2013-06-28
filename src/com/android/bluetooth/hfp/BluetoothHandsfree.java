@@ -1315,11 +1315,9 @@ public class BluetoothHandsfree {
                         } else {
                             log("Incoming call is rejected or CHLD=1 executed");
                             sendCallsetupCiev(HeadsetHalConstants.CALLSETUP_CIEV_IDLE);
-                            // Telephony doesn't request for audiofocus for incoming call
-                            // when call volume is zero. In such case, we resume sink
-                            // if we have suspended it.
-                            if (mA2dpSuspended &&
-                                 (mAudioManager.getStreamVolume(AudioManager.STREAM_RING) == 0)) {
+                            // In case Incoming call is rejected, we resume sink
+                            // if we have suspended it earlier.
+                            if (mA2dpSuspended) {
                                 log("Resuming sink, ringtone volume is 0");
                                 mA2dp.resumeSink(mA2dpDevice);
                                 mA2dpSuspended = false;
