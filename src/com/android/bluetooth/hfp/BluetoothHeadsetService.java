@@ -141,8 +141,13 @@ public class BluetoothHeadsetService extends Service {
             if (!sHasStarted) {
                 if (DBG) log("Starting BluetoothHeadsetService");
                 if (mAdapter.isEnabled()) {
-                    mAg.start(mIncomingConnectionHandler);
-                    mBtHandsfree.onBluetoothEnabled();
+                    if (mAg.start(mIncomingConnectionHandler))
+                        mBtHandsfree.onBluetoothEnabled();
+                    else {
+                        Log.e(TAG, "Unable to start AG. " +
+                            "BluetoothHeadsetService not started");
+                        return;
+                    }
                 }
                 sHasStarted = true;
             }
@@ -309,8 +314,8 @@ public class BluetoothHeadsetService extends Service {
                                            BluetoothAdapter.ERROR)) {
                 case BluetoothAdapter.STATE_ON:
                     Log.d(TAG,"Bluetooth is poweredON...Start AG");
-                    mAg.start(mIncomingConnectionHandler);
-                    mBtHandsfree.onBluetoothEnabled();
+                    if (mAg.start(mIncomingConnectionHandler))
+                        mBtHandsfree.onBluetoothEnabled();
                     break;
                 case BluetoothAdapter.STATE_TURNING_OFF:
                     Log.d(TAG,"Bluetooth is poweredOFF...Stop AG");

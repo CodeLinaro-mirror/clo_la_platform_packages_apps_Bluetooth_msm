@@ -472,7 +472,7 @@ public class BluetoothHandsfree {
      * continues to listen for new connections.
      */
     private class IncomingScoAcceptThread extends Thread{
-        private final BluetoothServerSocket mIncomingServerSocket;
+        private BluetoothServerSocket mIncomingServerSocket = null;
         private BluetoothSocket mIncomingSco;
         private boolean stopped = false;
 
@@ -511,7 +511,8 @@ public class BluetoothHandsfree {
         public void run() {
             while (!stopped) {
                 try {
-                    mIncomingSco = mIncomingServerSocket.accept();
+                    if (mIncomingServerSocket != null)
+                        mIncomingSco = mIncomingServerSocket.accept();
                 } catch (IOException e) {
                     Log.e(TAG, "BluetoothServerSocket could not accept connection");
                 }
@@ -561,7 +562,10 @@ public class BluetoothHandsfree {
         // must be called with BluetoothHandsfree locked
         void shutdown() {
             try {
-                mIncomingServerSocket.close();
+                if (mIncomingServerSocket != null) {
+                    mIncomingServerSocket.close();
+                    mIncomingServerSocket = null;
+                }
             } catch (IOException e) {
                 Log.w(TAG, "Error when closing server socket");
             }
