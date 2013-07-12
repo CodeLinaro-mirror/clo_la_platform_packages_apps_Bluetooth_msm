@@ -456,6 +456,8 @@ public class BluetoothOppManager {
                     contentType = mTypeOfMultipleFiles;
                 }
 
+                BluetoothOppSendFileInfo fileInfo = BluetoothOppSendFileInfo.generateFileInfo(
+                mContext, fileUri, contentType );
                 ContentValues values = new ContentValues();
                 values.put(BluetoothShare.URI, fileUri.toString());
                 values.put(BluetoothShare.MIMETYPE, contentType);

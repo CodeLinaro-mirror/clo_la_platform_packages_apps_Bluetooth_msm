@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2008-2009, Motorola, Inc.
- * Copyright (c) 2012, The Linux Foundation. All rights reserved
+ * Copyright (c) 2012,2013 The Linux Foundation. All rights reserved
  *
  * All rights reserved.
  *
@@ -376,7 +376,7 @@ public class BluetoothOppUtility {
     static void closeSendFileInfo(Uri uri) {
         if (D) Log.d(TAG, "closeSendFileInfo: uri=" + uri);
         BluetoothOppSendFileInfo info = sSendFileMap.remove(uri);
-        if (info != null) {
+        if (info != null && info.mInputStream != null) {
             try {
                 info.mInputStream.close();
             } catch (IOException ignored) {
