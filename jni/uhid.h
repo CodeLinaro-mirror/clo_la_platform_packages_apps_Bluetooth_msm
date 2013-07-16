@@ -41,6 +41,6 @@ extern int uhid_create(int fd, int length, unsigned char *rdesc);
 
 extern void uhid_destroy(int fd);
 
-extern int uhid_send_event(int fd, int rid, unsigned char *buf, int length);
+extern int uhid_send_event(int fd, int type, int rid, unsigned char *buf, int length);
 
 #endif

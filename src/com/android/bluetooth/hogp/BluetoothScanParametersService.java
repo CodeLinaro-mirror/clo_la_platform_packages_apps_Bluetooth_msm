@@ -50,14 +50,18 @@ public class BluetoothScanParametersService implements HogpGattService {
     private ParcelUuid mParcelUuid;
     private String mObjPath;
     private BluetoothGattService mGattService;
-    private String mBatteryLevelCharPath;
-
+    private String mScanIntevalWindowCharPath;
+    private String mScanrefreshCharpath;
+    private int mScanInterval, mScanWindow;
+   private HogpServiceListener mListener;
     public BluetoothScanParametersService(BluetoothDevice device,
-        ParcelUuid uuid, String objPath) {
+            ParcelUuid uuid, String objPath,
+            HogpServiceListener listener) {
 
         mDevice = device;
         mParcelUuid = uuid;
         mObjPath = objPath;
+        mListener = listener;
 
         try {
             discoverCharacterisitcs();
@@ -65,6 +69,8 @@ public class BluetoothScanParametersService implements HogpGattService {
             // TODO Auto-generated catch block
             e.printStackTrace();
         }
+        mScanInterval = Constants.SCAN_INTERVAL;
+        mScanWindow = Constants.SCAN_WINDOW;
     }
 
     public void close() {
@@ -81,33 +87,18 @@ public class BluetoothScanParametersService implements HogpGattService {
     }
 
     public boolean needRecover() {
-        return false;
+        return true;
     }
 
     public void recover(BluetoothDevice device) {
-        // do nothing
+        enableScanRefreshNotification();
     }
-
-    public int getBatteryLevel() {
-        if(mBatteryLevelCharPath == null)
-            return BATTERY_LEVEL_MAX;
-
-        byte[] rawValue = mGattService.readCharacteristicRaw(mBatteryLevelCharPath);
-
-        if(rawValue == null)
-            return BATTERY_LEVEL_MAX;
-
-        return (rawValue[0] & 0xFF);
-    }
-
     // Parameters:
     // objPath - blueZ Object path corresponding to this service
     // uuid - uuid of the service. Why do we need them both??
     private void discoverCharacterisitcs() throws RemoteException {
         Log.d(TAG, "discover characteristics: " + mParcelUuid);
-
-        mGattService =
-                new BluetoothGattService(mDevice, mParcelUuid, mObjPath, mGattCallback);
+        mGattService = new BluetoothGattService(mDevice, mParcelUuid, mObjPath, mGattCallback);
         // always discover characteristics
         mGattService.discoverCharacteristics();
     }
@@ -122,13 +113,41 @@ public class BluetoothScanParametersService implements HogpGattService {
             if (parcelUuid == null) continue;
 
             if(parcelUuid.equals(Utils.convertStrToParcelUUID(CHAR_UUID_SCAN_REFRESH))) {
-                mBatteryLevelCharPath = objPath;
-                // should we set notification ebabled?
-                // to do ...
+                mScanrefreshCharpath = objPath;
+                // enable notification
+                Log.d(TAG, "ScanRefresh exists. Configure it to be notified");
+                enableScanRefreshNotification();
             } else if(parcelUuid.equals(Utils.convertStrToParcelUUID(CHAR_UUID_SCAN_INTERVAL_WINDOW))) {
-                // to do ...
+                mScanIntevalWindowCharPath = objPath;
+                writeScanIntervalWindow();
             }
         }
+      mListener.onConnected(mDevice);
+    }
+
+    private void enableScanRefreshNotification() {
+        if(mScanrefreshCharpath == null)
+            return;
+        // enable notification
+        int config = 0x0100;
+        try {
+            mGattService.setCharacteristicClientConf(mScanrefreshCharpath, config);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    private void writeScanIntervalWindow() {
+        byte[] data = new byte[4];
+
+        data[0] = (byte)(mScanInterval & 0xFF);
+        data[1] = (byte)((mScanInterval >> 8) & 0xFF);
+        data[2] = (byte)(mScanWindow & 0xFF);
+        data[3] = (byte)((mScanWindow >> 8) & 0xFF);
+
+        try {
+            mGattService.writeCharacteristicRaw(mScanIntevalWindowCharPath, data, false);
+        }catch(Exception e) {}
     }
 
     private final IBluetoothGattProfile.Stub mGattCallback = new IBluetoothGattProfile.Stub() {
@@ -156,6 +175,10 @@ public class BluetoothScanParametersService implements HogpGattService {
         }
 
         public void onValueChanged(String path, String value) {
+            if(path.equals(mScanrefreshCharpath)) {
+                Log.d(TAG, "on Scan Refresh notification: " + value);
+                writeScanIntervalWindow();
+            }
         }
 
         public void onUpdateCharacteristicValueResult(String arg0, boolean arg1) {

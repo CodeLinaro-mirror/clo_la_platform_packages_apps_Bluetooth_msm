@@ -30,7 +30,7 @@ package com.android.bluetooth.hogp;
 
 import android.bluetooth.BluetoothDevice;
 
-public interface HogpConnectionListener {
+public interface HogpServiceListener {
     public void onConnected(BluetoothDevice device);
     public void onDisconnected(BluetoothDevice device);
     //public void onDisconnected(BluetoothDevice device, int level);

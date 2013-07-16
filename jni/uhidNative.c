@@ -40,8 +40,8 @@
 #include <sys/stat.h>
 #include "uhid.h"
 
-//#define LOGD(fmt, args...) __android_log_print(ANDROID_LOG_DEBUG, "uhidNative", fmt, ##args)
-#define LOGD(fmt, args...)
+#define LOGD(fmt, args...) __android_log_print(ANDROID_LOG_DEBUG, "uhidNative", fmt, ##args)
+//#define LOGD(fmt, args...)
 
 jint Java_com_android_bluetooth_hogp_UhidDevice2_openNative(JNIEnv* env, jobject thiz, jbyteArray descArray) {
     unsigned char desc[1000];
@@ -61,14 +61,38 @@ jint Java_com_android_bluetooth_hogp_UhidDevice2_openNative(JNIEnv* env, jobject
     return fd;
 }
 
-void Java_com_android_bluetooth_hogp_UhidDevice2_reportNative(JNIEnv* env, jobject thiz, jint fd, jint id, jbyteArray reportArray) {
+// return size of output report in bytes
+jint Java_com_android_bluetooth_hogp_UhidDevice2_getOutputReportSizeNative(JNIEnv* env, jobject thiz, jbyteArray descArray) {
+
+    return 1;
+}
+
+
+void Java_com_android_bluetooth_hogp_UhidDevice2_reportNative(JNIEnv* env, jobject thiz, jint fd, jint type, jint id, jbyteArray reportArray) {
     unsigned char report[1000];
     int length;
+    int uhidType;
 
     length = (*env)->GetArrayLength(env, reportArray);
     (*env)->GetByteArrayRegion(env, reportArray, 0, length, (jbyte*)(&report[0]));
 
-    uhid_send_event(fd,  id, report, length);
+    switch(type) {
+    case 1:
+        uhidType = UHID_INPUT;
+        break;
+    case 2:
+        uhidType = UHID_OUTPUT;
+        break;
+    case 3:
+        uhidType = UHID_FEATURE;
+        break;
+    default:
+        LOGD("Invalid type!");
+        return;
+    }
+
+    uhid_send_event(fd,  uhidType, id, report, length);
+    LOGD("Finsiehd to send.");
 }
 
 void Java_com_android_bluetooth_hogp_UhidDevice2_closeNative(JNIEnv* env, jobject thiz, jint fd) {
@@ -91,13 +115,51 @@ static void handleOutputReport(JNIEnv* env, jobject thiz, struct uhid_event *ev)
     (*env)->CallVoidMethod(env, thiz, methodId, dataArray);
 }
 
+
+/**
+ *  event type:    <linux/include.h>
+ *        #define EV_SYN    0x00
+ *        #define EV_KEY    0x01
+ *        #define EV_REL    0x02
+ *        #define EV_ABS    0x03
+ *        #define EV_MSC    0x04
+ *        #define EV_SW    0x05
+ *        #define EV_LED    0x11
+ *        #define EV_SND    0x12
+ *        #define EV_REP    0x14
+ *        #define EV_FF    0x15
+ *        #define EV_PWR    0x16
+ *        ...
+ *    code:
+ *        code define the precise type of event.
+ *        EV_SYN:    event values are undefined
+ *        EV_KEY:
+ *        EV_LED:
+ *            #define LED_NUML    0x00
+ *            #define LED_CAPSL    0x01
+ *            #define LED_SCROLL    0x02
+ *            #define LED_COMPOSE    0x03
+ *            #define LED_KAMA    0x04
+ *            #define LED_SLEEP    0x05
+ *            #define LED_SUSPEND    0x06
+ *            #define LED_MUTE    0x07
+ *            #define LED_MISC    0x08
+ *            #define LED_MAIL    0x09
+ *            #define LED_CHARGING    0x0A
+ *            #define LED_MAX        0x0F
+ */
 static void handleOutputEvent(JNIEnv* env, jobject thiz, struct uhid_event *ev) {
     jclass clazz = (*env)->GetObjectClass(env, thiz);
-    jmethodID methodId = (*env)->GetMethodID(env, clazz, "onOutputEvent", "(III)V");
+    jmethodID methodId = (*env)->GetMethodID(env, clazz, "onOutputReportEv", "(III)V");
+    LOGD("methodID: %x", methodId);
 
-    (*env)->CallVoidMethod(env, thiz, methodId, ev->u.output_ev.type, ev->u.output_ev.code, ev->u.output_ev.value);
+    int type = ev->u.output_ev.type;
+    int code = ev->u.output_ev.code;
+    int value = ev->u.output_ev.value;
+    LOGD("type: %x, code: %x, value: %x", type, code, value);
+
+    (*env)->CallVoidMethod(env, thiz, methodId, type, code, value);
 }
-
 
 jint Java_com_android_bluetooth_hogp_UhidDevice2_readEventNative(JNIEnv* env, jobject thiz, jint fd) {
     struct uhid_event ev;
@@ -105,6 +167,7 @@ jint Java_com_android_bluetooth_hogp_UhidDevice2_readEventNative(JNIEnv* env, jo
 
     memset(&ev, 0, sizeof(ev));
     ret = read(fd, &ev, sizeof(ev));
+
     if (ret == 0) {
         fprintf(stderr, "Read HUP on uhid-cdev\n");
         return -EFAULT;
@@ -135,7 +198,8 @@ jint Java_com_android_bluetooth_hogp_UhidDevice2_readEventNative(JNIEnv* env, jo
         fprintf(stderr, "UHID_OUTPUT from uhid-dev\n");
         break;
     case UHID_OUTPUT_EV:
-        fprintf(stderr, "UHID_OUTPUT_EV from uhid-dev\n");
+        LOGD("UHID_OUTPUT_EV");
+        handleOutputEvent(env, thiz, &ev);
         break;
     default:
         fprintf(stderr, "Invalid event from uhid-dev: %u\n", ev.type);

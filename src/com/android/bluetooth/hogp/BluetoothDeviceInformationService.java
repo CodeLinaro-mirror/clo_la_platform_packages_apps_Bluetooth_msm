@@ -52,14 +52,16 @@ public class BluetoothDeviceInformationService implements HogpGattService{
     private ParcelUuid mParcelUuid;
     private String mObjPath;
     private BluetoothGattService mGattService;
+    private HogpServiceListener mListener;
 
     public BluetoothDeviceInformationService(BluetoothDevice device,
-            ParcelUuid uuid,
-            String objPath) {
+            ParcelUuid uuid, String objPath,
+            HogpServiceListener listener) {
 
         mDevice = device;
         mParcelUuid = uuid;
         mObjPath = objPath;
+        mListener = listener;
 
         try {
             discoverCharacterisitcs();
@@ -96,8 +98,6 @@ public class BluetoothDeviceInformationService implements HogpGattService{
     // objPath - blueZ Object path corresponding to this service
     // uuid - uuid of the service. Why do we need them both??
     private void discoverCharacterisitcs() throws RemoteException {
-        Log.d(TAG, "discover characteristics: " + mParcelUuid);
-
         mGattService =
                 new BluetoothGattService(mDevice, mParcelUuid, mObjPath, mGattCallback);
         // always discover characteristics
@@ -105,14 +105,9 @@ public class BluetoothDeviceInformationService implements HogpGattService{
     }
 
     private void checkCharacteristics() throws RemoteException {
-        Log.d(TAG, "checkCharacteristics");
 
         String[] charObjPathArray = mGattService.getCharacteristics();
         ParcelUuid[] uuids = mGattService.getCharacteristicUuids();
-        if (charObjPathArray == null) {
-            Log.d(TAG, "BlueZ object path array is null!");
-            return;
-        }
 
         Log.d (TAG, "UUID count : " + charObjPathArray.length);
         for(int i = 0; i< charObjPathArray.length; i++) {
@@ -125,13 +120,13 @@ public class BluetoothDeviceInformationService implements HogpGattService{
 
             /* to check PnP ID characteristics*/
         }
+        mListener.onConnected(mDevice);
     }
 
 
     private final IBluetoothGattProfile.Stub mGattCallback = new IBluetoothGattProfile.Stub() {
 
         public void onDiscoverCharacteristicsResult(String path, boolean result) {
-            Log.d(TAG, "callback onDiscoverCharacteristicsResult : path = " + path + ", result = " + result);
             if (result) {
                 try {
                     mGattService.registerWatcher();

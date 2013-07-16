@@ -13,6 +13,8 @@ LOCAL_SHARED_LIBRARIES := \
     libutils \
     libhardware
 
+LOCAL_LDLIBS := -llog
+
 LOCAL_MODULE := libuhid_jni
 LOCAL_MODULE_TAGS := optional
 
