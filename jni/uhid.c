@@ -140,12 +140,12 @@ void uhid_destroy(int fd)
     uhid_write(fd, &ev);
 }
 
-int uhid_send_event(int fd, int rid, unsigned char *buf, int length)
+int uhid_send_event(int fd, int type, int rid, unsigned char *buf, int length)
 {
     struct uhid_event ev;
 
     memset(&ev, 0, sizeof(ev));
-    ev.type = UHID_INPUT;
+    ev.type = type;
     ev.u.input.size = length + 1;
 
     ev.u.input.data[0] = rid;

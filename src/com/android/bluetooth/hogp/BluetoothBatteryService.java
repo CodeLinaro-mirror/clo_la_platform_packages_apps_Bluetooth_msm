@@ -45,16 +45,20 @@ public class BluetoothBatteryService implements HogpGattService {
     public static int BATTERY_LEVEL_MAX = 100;
     public static int BATTERY_LEVEL_MIN = 0;
     private BluetoothDevice mDevice;
-    private ParcelUuid mParcelUuid;    private String mObjPath;
+    private ParcelUuid mParcelUuid;
+    private String mObjPath;
     private BluetoothGattService mGattService;
     private String mBatteryLevelCharPath;
+    private HogpServiceListener mListener;
 
-    public BluetoothBatteryService(BluetoothDevice device, ParcelUuid uuid,
-        String objPath) {
+    public BluetoothBatteryService(BluetoothDevice device,
+            ParcelUuid uuid, String objPath,
+            HogpServiceListener listener) {
 
         mDevice = device;
         mParcelUuid = uuid;
         mObjPath = objPath;
+        mListener = listener;
 
         try {
             discoverCharacterisitcs();
@@ -129,6 +133,7 @@ public class BluetoothBatteryService implements HogpGattService {
                 // to do ...
             }
         }
+      mListener.onConnected(mDevice);
     }
 
     private final IBluetoothGattProfile.Stub mGattCallback = new IBluetoothGattProfile.Stub() {

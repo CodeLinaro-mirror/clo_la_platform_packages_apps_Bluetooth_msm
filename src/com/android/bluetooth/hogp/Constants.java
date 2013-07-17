@@ -34,12 +34,14 @@ public class Constants {
     public static final byte FILTER_POLICY_WHITE_LIST = 0x01;
     public static final int SCAN_INTERVAL = 2048;
     public static final int SCAN_WINDOW = 18;
+    public static final int SCAN_INTERVAL_HOST = 96;
+    public static final int SCAN_WINDOW_HOST = 48;
     public static final int CONNECTION_INTERVAL_MIN = 6;
-    public static final int CONNECTION_INTERVAL_MAX = 40;
+    public static final int CONNECTION_INTERVAL_MAX = 6;
     public static final int SUPERVISION_TIMEOUT = 1000; // * 10msec
     public static final int MIN_CE_LEN = 1;
     public static final int MAX_CE_LEN = 1;
-    public static final int CONNECTION_ATTEMPT_TIMEOUT = 60;    // * 1 second?
+    public static final int CONNECTION_ATTEMPT_TIMEOUT_LIMITED = 1800;	// * 30 second?
     public static final int INFINITE_CONNECTION_ATTEMPT_TIMEOUT = 0;
     public static final int SLAVE_LATENCY = 0;
 }

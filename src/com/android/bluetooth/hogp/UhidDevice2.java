@@ -36,34 +36,38 @@ import android.util.Log;
 
 public class UhidDevice2 {
     final String TAG = "UhidDevice2";
-    final boolean DEBUG = true;
+    final boolean DEBUG = false;
 
     private int fd;
     private UhidDeviceListener mListener;
+    private int mOutputReportSize;
     private final int EV_LED     = 0x11;
 
     public UhidDevice2(UhidDeviceListener listener) {
         fd = -1;
         mListener = listener;
+        mOutputReportSize = 0;
     }
 
     public boolean open(byte[] reportDesc) {
         if(reportDesc == null)
             return false;
+        mOutputReportSize = getOutputReportSizeNative(reportDesc);
         fd = openNative(reportDesc);
         if(fd == -1) {
             Log.e(TAG, "Failed to create UHID device");
-            return false;        }
+            return false;
+        }
 
         new ReadingTask().start();
 
         return true;
     }
 
-    public void onReport(int reportId, byte[] value) {
+    public void onReport(int type, int reportId, byte[] value) {
         Utils.printArray(value);
-        Log.d(TAG, "id=" + reportId);
-        reportNative(fd, reportId, value);
+        Log.d(TAG, "type = " + type + ", id=" + reportId);
+        reportNative(fd, type, reportId, value);
     }
 
     public void close() {
@@ -72,28 +76,65 @@ public class UhidDevice2 {
     }
 
     protected void onOutputReport(byte[] data) {
-        Log.d(TAG, "onOutputReport: " + data.length);
-        mListener.onOutputReport(data);
+       if (mListener == null)
+          return;
+       Log.d(TAG, "onOutputReport: " + data.length);
+       mListener.onOutputReport(data);
+    }
+
+    private void onOutputReportEv(int type, int code, int value) {
+       if (mListener == null)
+          return;
+       if(type != EV_LED) {
+          Log.d(TAG, "We only handle LED event: " + type);
+          return;    // we only handle LED indicators
+       }
+       int size = getOutputReportSize();
+       if(size <= 0 || size > 4) {
+          Log.e(TAG, "Invalid report size: " + size);
+          return;
+       }
+       Log.d(TAG, "output report size: " + size);
+       byte[] report = new byte[size];
+       // report data is stored as little-endian
+
+       int i, k;
+       for(i = 0, k = 0; i < size; i++) {
+          report[i] =(byte)((value >> k) & 0xFF);
+      k += 8;
+       }
+       mListener.onOutputReport(report);
     }
 
     protected void onFeatureReport(byte[] data) {
-        Log.d(TAG, "onFeatureReport");
-        mListener.onFeatureReport(data);
+       if (mListener == null)
+           return;
+       Log.d(TAG, "onFeatureReport");
+       mListener.onFeatureReport(data);
+    }
+
+    private int getOutputReportSize() {
+       return mOutputReportSize;
     }
 
     class ReadingTask extends Thread {
-        public void run() {
-            while(fd != -1)
-                readEventNative(fd);
-        }
+       public void run() {
+       while(fd != -1)
+          readEventNative(fd);
+       }
     }
 
     static {
-        System.loadLibrary("uhid_jni");
+       System.loadLibrary("uhid_jni");
+       UhidDevice2 device = new UhidDevice2(null);
+       device.onFeatureReport(null);
+       device.onOutputReport(null);
+       device.onOutputReportEv(0, 0, 0);
     }
 
     private native int openNative(byte[] descriptor);
-    private native void reportNative(int fd, int id, byte[] value);
+    private native void reportNative(int fd, int type, int id, byte[] value);
     private native void closeNative(int fd);
     private native int readEventNative(int fd);
+    private native int getOutputReportSizeNative(byte[] descriptor);
 }
