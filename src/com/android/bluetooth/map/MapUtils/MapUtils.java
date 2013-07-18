@@ -1507,8 +1507,11 @@ public class MapUtils {
         if (pos > 0) {
             int beginVersionPos = pos
                     + (("BEGIN:MSG").length() + CRLF.length());
-            int endVersionPos = (body.indexOf("END:MSG", beginVersionPos) - CRLF
-                    .length());
+            int endVersionPos = body.lastIndexOf("\r\nEND:MSG");
+            if(endVersionPos == -1){
+                Log.v(TAG, "ill-Formatted END:MSG bMessage");
+                return "";
+            }
             return body.substring(beginVersionPos, endVersionPos);
         } else {
             return "";
