@@ -52,7 +52,7 @@ public class UhidDevice2 {
     public boolean open(byte[] reportDesc) {
         if(reportDesc == null)
             return false;
-        mOutputReportSize = getOutputReportSizeNative(reportDesc);
+        mOutputReportSize = getOutputReportSizeByParser(reportDesc);
         fd = openNative(reportDesc);
         if(fd == -1) {
             Log.e(TAG, "Failed to create UHID device");
@@ -115,6 +115,34 @@ public class UhidDevice2 {
 
     private int getOutputReportSize() {
        return mOutputReportSize;
+    }
+
+    private int getOutputReportSizeByParser(byte[] reportDesc) {
+        HidParser hidparser = new HidParser(reportDesc);
+        HidData data = new HidData();
+		int count = 0;
+
+        try {
+            count = 0;
+            while (hidparser.parse(data)) {
+                if (data.mType == HidParser.OUTPUT) {
+                    Log.d(TAG,"type: " + data.mType + ", id: "
+                         + data.mReportID + ", size: " + data.mSize +
+                         ", attribute: " + data.mAttribute + "\n");
+                    count += data.mSize;
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "parser error");
+            count = 1;
+            e.printStackTrace();
+        }
+        // well, conver it to be size in bytes
+        count = (count + 7) / 8;
+
+        Log.d(TAG, "count = " + count);
+
+        return count;
     }
 
     class ReadingTask extends Thread {
