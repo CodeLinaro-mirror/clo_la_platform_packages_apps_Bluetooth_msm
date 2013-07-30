@@ -315,7 +315,9 @@ public class BluetoothHidService implements HogpGattService {
 
         @Override
         public void onValueChanged(String path, String value) {
+            if(path == null) return;
             ParcelUuid uuid = mGattService.getCharacteristicUuid(path);
+            if(uuid == null) return;
             Log.d(TAG, "callback onValueChanged, uuid: " + uuid.toString() + " value : " + value);
             if (Utils.convertStrToParcelUUID(HID_REPORT_UUID).toString().equals(uuid.toString())) {
                 processReport(path, value);

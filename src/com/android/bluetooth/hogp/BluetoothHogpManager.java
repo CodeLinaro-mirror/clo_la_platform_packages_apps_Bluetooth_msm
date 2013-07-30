@@ -127,25 +127,11 @@ public class BluetoothHogpManager extends Service {
     private final IHogpDevice.Stub mBinder = new IHogpDevice.Stub() {
         public boolean connect(BluetoothDevice device) {
             HogpConnection connection = findConnection(device);
-            if((device.getBondState() == BluetoothDevice.BOND_BONDED)) {
-                if(mDevices != null && (mDevices.size() > 0)) {
-                    for(HogpConnection hDevice : mDevices) {
-                        if(hDevice.getBluetoothDevice().getAddress().equalsIgnoreCase(device.getAddress())) {
-                            if(!hDevice.isConnected) {
-                                mAdapter.gattAutoConnect(mPreferredDeviceListCallback, device);
-                            }
-                        }
-                    }
-                }
-                else if(mDevices != null && (mDevices.size() == 0)) {
-                    mAdapter.gattAutoConnect(mPreferredDeviceListCallback, device);
-                }
-            }
+            Log.d(TAG, "call connecthogpprofile");
             return connection.connectHogpProfile();
         }
 
         public boolean disconnect(BluetoothDevice device) {
-            mAdapter.gattAutoConnectCancel(mPreferredDeviceListCallback, device);
             HogpConnection connection = findConnection(device);
             return connection.disconnectHogpProfile();
         }
