@@ -41,12 +41,14 @@ public class UhidDevice2 {
     private int fd;
     private UhidDeviceListener mListener;
     private int mOutputReportSize;
+    private int mLeds;
     private final int EV_LED     = 0x11;
 
     public UhidDevice2(UhidDeviceListener listener) {
         fd = -1;
         mListener = listener;
         mOutputReportSize = 0;
+        mLeds = 0;
     }
 
     public boolean open(byte[] reportDesc) {
@@ -86,22 +88,26 @@ public class UhidDevice2 {
        if (mListener == null)
           return;
        if(type != EV_LED) {
-          Log.d(TAG, "We only handle LED event: " + type);
-          return;    // we only handle LED indicators
+           Log.d(TAG, "We only handle LED event: " + type);
+           return;    // we only handle LED indicators
        }
        int size = getOutputReportSize();
        if(size <= 0 || size > 4) {
-          Log.e(TAG, "Invalid report size: " + size);
-          return;
+           Log.e(TAG, "Invalid report size: " + size);
+           return;
        }
-       Log.d(TAG, "output report size: " + size);
+       // zeror the "code" bit
+       mLeds &= ~(1 << code);
+       mLeds |= (value << code);
+       Log.d(TAG, "new LED status :" + mLeds);
+
        byte[] report = new byte[size];
        // report data is stored as little-endian
 
        int i, k;
        for(i = 0, k = 0; i < size; i++) {
-          report[i] =(byte)((value >> k) & 0xFF);
-      k += 8;
+           report[i] =(byte)((mLeds >> k) & 0xFF);
+           k += 8;
        }
        mListener.onOutputReport(report);
     }
@@ -120,7 +126,7 @@ public class UhidDevice2 {
     private int getOutputReportSizeByParser(byte[] reportDesc) {
         HidParser hidparser = new HidParser(reportDesc);
         HidData data = new HidData();
-		int count = 0;
+        int count = 0;
 
         try {
             count = 0;
