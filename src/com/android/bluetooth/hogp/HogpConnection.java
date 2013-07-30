@@ -175,6 +175,7 @@ public class HogpConnection {
             notifyConnectionState(false);
             return true;
         case STATE_ACL_CONNECTED:
+            mAdapter.gattAutoConnectCancel(mPreferredDeviceListCallback, mDevice);
             notifyConnectionState(false);
             return true;
         case STATE_CONNECTING_ACL:
@@ -259,7 +260,7 @@ public class HogpConnection {
                   Log.d(TAG,"STATE_CONNECTED_ACL_ACTIVE");
                   switch(mAdapter.getState()) {
 
-                     case BluetoothAdapter.STATE_TURNING_OFF:
+                    case BluetoothAdapter.STATE_TURNING_OFF:
             // If it's caused by user turing off BT, we will disconnect this profile too
                        onBluetoothOff();
                        break;
