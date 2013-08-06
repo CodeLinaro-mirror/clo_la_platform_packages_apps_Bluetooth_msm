@@ -65,7 +65,7 @@ public class BluetoothDeviceInformationService implements HogpGattService{
 
         try {
             discoverCharacterisitcs();
-        } catch (RemoteException e) {
+        } catch (Exception e) {
             // TODO Auto-generated catch block
             e.printStackTrace();
         }
@@ -75,14 +75,22 @@ public class BluetoothDeviceInformationService implements HogpGattService{
     public void close() {
         if (mDevice != null) {
             Log.d(TAG, "close gattService");
-            try {
-
-                mGattService.close();
-                mDevice = null;
+             try {
+                mGattService.deregisterWatcher();
             } catch (Exception e) {
                 // TODO Auto-generated catch block
                 e.printStackTrace();
             }
+
+	     try {
+                mGattService.close();
+            } catch (Exception e) {
+                // TODO Auto-generated catch block
+                e.printStackTrace();
+            }
+
+	     mGattService = null;
+	     mDevice = null;
         }
     }
 
@@ -97,11 +105,13 @@ public class BluetoothDeviceInformationService implements HogpGattService{
     // Parameters:
     // objPath - blueZ Object path corresponding to this service
     // uuid - uuid of the service. Why do we need them both??
-    private void discoverCharacterisitcs() throws RemoteException {
+    private void discoverCharacterisitcs() throws Exception {
         mGattService =
                 new BluetoothGattService(mDevice, mParcelUuid, mObjPath, mGattCallback);
         // always discover characteristics
-        mGattService.discoverCharacteristics();
+        mGattService.registerWatcher();
+
+	mGattService.discoverCharacteristics();
     }
 
     private void checkCharacteristics() throws RemoteException {
@@ -129,8 +139,10 @@ public class BluetoothDeviceInformationService implements HogpGattService{
         public void onDiscoverCharacteristicsResult(String path, boolean result) {
             if (result) {
                 try {
-                    mGattService.registerWatcher();
-                    checkCharacteristics();
+                    if (mGattService != null) {
+                        mGattService.registerWatcher();
+                        checkCharacteristics();
+                    }
                 } catch (Exception e) {
                     e.printStackTrace();
                 }

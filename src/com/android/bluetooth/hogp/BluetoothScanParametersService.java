@@ -53,7 +53,7 @@ public class BluetoothScanParametersService implements HogpGattService {
     private String mScanIntevalWindowCharPath;
     private String mScanrefreshCharpath;
     private int mScanInterval, mScanWindow;
-   private HogpServiceListener mListener;
+    private HogpServiceListener mListener;
     public BluetoothScanParametersService(BluetoothDevice device,
             ParcelUuid uuid, String objPath,
             HogpServiceListener listener) {
@@ -65,7 +65,7 @@ public class BluetoothScanParametersService implements HogpGattService {
 
         try {
             discoverCharacterisitcs();
-        } catch (RemoteException e) {
+        } catch (Exception e) {
             // TODO Auto-generated catch block
             e.printStackTrace();
         }
@@ -76,13 +76,22 @@ public class BluetoothScanParametersService implements HogpGattService {
     public void close() {
         if (mDevice != null) {
             Log.d(TAG, "close gattService");
-            try {
-                mGattService.close();
-                mDevice = null;
+             try {
+                mGattService.deregisterWatcher();
             } catch (Exception e) {
                 // TODO Auto-generated catch block
                 e.printStackTrace();
             }
+
+         try {
+                mGattService.close();
+            } catch (Exception e) {
+                // TODO Auto-generated catch block
+                e.printStackTrace();
+            }
+
+         mGattService = null;
+         mDevice = null;
         }
     }
 
@@ -96,15 +105,14 @@ public class BluetoothScanParametersService implements HogpGattService {
     // Parameters:
     // objPath - blueZ Object path corresponding to this service
     // uuid - uuid of the service. Why do we need them both??
-    private void discoverCharacterisitcs() throws RemoteException {
-        Log.d(TAG, "discover characteristics: " + mParcelUuid);
+    private void discoverCharacterisitcs() throws Exception {
         mGattService = new BluetoothGattService(mDevice, mParcelUuid, mObjPath, mGattCallback);
+        mGattService.registerWatcher();
         // always discover characteristics
         mGattService.discoverCharacteristics();
     }
 
     private void checkCharacteristics() throws RemoteException {
-        Log.d(TAG, "checkCharacteristics");
 
         String[] charObjPathArray = mGattService.getCharacteristics();
 
@@ -115,7 +123,6 @@ public class BluetoothScanParametersService implements HogpGattService {
             if(parcelUuid.equals(Utils.convertStrToParcelUUID(CHAR_UUID_SCAN_REFRESH))) {
                 mScanrefreshCharpath = objPath;
                 // enable notification
-                Log.d(TAG, "ScanRefresh exists. Configure it to be notified");
                 enableScanRefreshNotification();
             } else if(parcelUuid.equals(Utils.convertStrToParcelUUID(CHAR_UUID_SCAN_INTERVAL_WINDOW))) {
                 mScanIntevalWindowCharPath = objPath;
@@ -155,12 +162,13 @@ public class BluetoothScanParametersService implements HogpGattService {
             Log.d(TAG, "callback onDiscoverCharacteristicsResult : path = " + path + ", result = " + result);
             if (result) {
                 try {
-                    mGattService.registerWatcher();
-                    checkCharacteristics();
+                    if (mGattService != null) {
+                        mGattService.registerWatcher();
+                        checkCharacteristics();
+                    }
                 } catch (Exception e) {
                     e.printStackTrace();
                 }
-
             } else {
                 Log.e(TAG, "Discover characterisitcs failed ");
             }
@@ -175,7 +183,9 @@ public class BluetoothScanParametersService implements HogpGattService {
         }
 
         public void onValueChanged(String path, String value) {
-            if(path.equals(mScanrefreshCharpath)) {
+         if(mGattService == null) return;
+
+         if(path.equals(mScanrefreshCharpath)) {
                 Log.d(TAG, "on Scan Refresh notification: " + value);
                 writeScanIntervalWindow();
             }

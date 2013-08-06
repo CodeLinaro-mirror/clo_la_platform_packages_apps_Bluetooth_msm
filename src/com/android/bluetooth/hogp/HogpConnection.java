@@ -45,6 +45,8 @@ import android.os.Binder;
 import android.os.IBinder;
 import android.os.ParcelUuid;
 import android.util.Log;
+import android.os.Handler;
+import android.os.Message;
 
 
 public class HogpConnection {
@@ -58,15 +60,13 @@ public class HogpConnection {
     public static final String DEVICE_INFORMATION_SERVICE_UUID     = "0000180a00001000800000805f9b34fb";
     public static final String SCAN_PARAMETERS_SERVICE_UUID     = "0000181300001000800000805f9b34fb";
 
-    public static final int STATE_DISCONNECTED         = 0;
-    public static final int STATE_ACL_CONNECTED     =  1;
-    public static final int STATE_CONNECTING_ACL    = 2;
-    public static final int STATE_CONNECTING_SERVICE    = 3;
-    public static final int STATE_CONNECTED_ACL_ACTIVE     = 4;
-    public static final int STATE_CONNECTED_ACL_LOST     = 5;
-    public static final int STATE_DISCONNECTING     = 6;
+    public static final int STATE_DISCONNECTED              = 0;
+    public static final int STATE_CONNECTING_ACL            = 1;
+    public static final int STATE_CONNECTING_SERVICE        = 2;
+    public static final int STATE_CONNECTED                 = 3;
+    public static final int STATE_DISCONNECTING             = 4;
 
-    public static final int STATE_MINOR_CONNECTING_PAIR_PENDING       = 0;
+    public static final int STATE_MINOR_CONNECTING_PAIR_PENDING    = 0;
     public static final int STATE_MINOR_CONNECTING_HID_SERVICE     = 1;
     public static final int STATE_MINOR_CONNECTING_BATT_SERVICE    = 2;
     public static final int STATE_MINOR_CONNECTING_DI_SERVICE      = 3;
@@ -80,12 +80,16 @@ public class HogpConnection {
     private Context mContext;
     private Timer mTimer;
     private Timer mDisconnectionTimer;
+    private boolean mAclConnected;
 
     public HogpConnection(Context ctx, BluetoothDevice device, BluetoothAdapter adapter) {
          mContext = ctx;
          mDevice = device;
          mAdapter = adapter;
+         mTimer = null;
          mDisconnectionTimer = null;
+         mState = STATE_DISCONNECTED;
+         mAclConnected = false;
     }
 
     public BluetoothDevice getBluetoothDevice() {
@@ -112,39 +116,35 @@ public class HogpConnection {
             return false;
         }
 
-        Log.e(TAG, " state: " + mState);
 
-        switch(state) {
-            case STATE_DISCONNECTED:
+        if(mState != STATE_DISCONNECTED) {
+            return false;
+        }
+        if(!mAclConnected) {
                 setState(STATE_CONNECTING_ACL);
-                break;
-            case STATE_ACL_CONNECTED:
+          mAdapter.gattAutoConnect(mPreferredDeviceListCallback, mDevice);
+        } else {
                 Log.d(TAG,"calling connect service state::" + state);
                 setState(STATE_CONNECTING_SERVICE);
                 connectServices();
-                break;
-            default:
-                return false;
         }
-
-        // always add it into auto connect list. If something happens like inCR#516319, we may renable it again.
-        mAdapter.gattAutoConnect(mPreferredDeviceListCallback, mDevice);
-
         // we must clear previous timer if any.
         // At one time, there is at most one timer running. Otherwise, it may cause mess.
         // Imagine this scenario: connect, disconnect before the ACL link is set up, connect again
         if(mTimer != null) {
             mTimer.cancel();
+         mTimer.purge();
             mTimer = null;
         }
 
 
         if(mDisconnectionTimer != null) {
             mDisconnectionTimer.cancel();
+         mDisconnectionTimer.purge();
             mDisconnectionTimer = null;
         }
          mTimer = new Timer();
-         mTimer.schedule(new ConnectionTimeoutTask(), 15 * 1000); // we will wait for 15 seconds
+         mTimer.schedule(new ConnectionTimeoutTask(), 60 * 1000); // we will wait for 60 seconds
          return true;
     }
 
@@ -174,17 +174,12 @@ public class HogpConnection {
             mAdapter.gattAutoConnectCancel(mPreferredDeviceListCallback, mDevice);
             notifyConnectionState(false);
             return true;
-        case STATE_ACL_CONNECTED:
-            mAdapter.gattAutoConnectCancel(mPreferredDeviceListCallback, mDevice);
-            notifyConnectionState(false);
-            return true;
         case STATE_CONNECTING_ACL:
             mAdapter.gattAutoConnectCancel(mPreferredDeviceListCallback, mDevice);
             notifyConnectionState(false);
             return true;
         case STATE_CONNECTING_SERVICE:
-        case STATE_CONNECTED_ACL_ACTIVE:
-        case STATE_CONNECTED_ACL_LOST:
+        case STATE_CONNECTED:
              setState(STATE_DISCONNECTING);
              mAdapter.gattAutoConnectCancel(mPreferredDeviceListCallback, mDevice);
              // close all services
@@ -198,8 +193,11 @@ public class HogpConnection {
             // if any of these conditions meet:
             // 1. ACL is already lost or
             // 2. it's not bonded
+            // 3. BT is not ON
             // we report disconnected immediately; otherwise, wait for ACL disconnected
-            if(oldState == STATE_CONNECTED_ACL_LOST || mDevice.getBondState() != BluetoothDevice.BOND_BONDED) {
+            if(!mAclConnected ||
+                mDevice.getBondState() != BluetoothDevice.BOND_BONDED ||
+                mAdapter.getState() != BluetoothAdapter.STATE_ON) {
                 setState(STATE_DISCONNECTED);
                 notifyConnectionState(false);
             } else {
@@ -215,27 +213,27 @@ public class HogpConnection {
    public synchronized void onAclConnected() {
 
         int state = getState();
+        Log.d(TAG, "onAclConnected() state: " + state + ", ACL connected: " + mAclConnected);
+        mAclConnected = true;
         switch(state) {
-
         case STATE_DISCONNECTED:
-            setState(STATE_ACL_CONNECTED);
-            break;
-        case STATE_CONNECTED_ACL_LOST:
-            Log.d(TAG,"STATE_CONNECTED_ACL_LOST");
-            setState(STATE_CONNECTED_ACL_ACTIVE);
+        // do nothing
+        break;
+        case STATE_CONNECTED:
             for(HogpGattService service: mServices) {
                 if(service.needRecover())
                     service.recover(mDevice);
             }
             break;
         case STATE_CONNECTING_ACL:
-            Log.d(TAG,"STATE_CONNECTING_ACL");
             setState(STATE_CONNECTING_SERVICE);
             connectServices();
             break;
+        case STATE_CONNECTING_SERVICE:
+            connectionFailed();
+            break;
         default:
-            Log.d(TAG, "we never expect it, just set it to be CONNECTED");
-            setState(STATE_ACL_CONNECTED);
+            Log.d(TAG, "we never expect it, do nothing");
             break;
         }
     }
@@ -243,30 +241,28 @@ public class HogpConnection {
 // called by Service thread
    public synchronized void onAclDisconnected() {
         int state = getState();
-        Log.d(TAG,"state in OnAclDisConnected::" + state);
-
+        mAclConnected = false;
         switch(state) {
-
+         case STATE_DISCONNECTED:
+            // do nothing
+             break;
             case STATE_CONNECTING_ACL:
-            Log.d(TAG,"STATE_CONNECTING_ACL");
-            connectionFailed();
-            break;
-        case STATE_CONNECTING_SERVICE:
-            Log.d(TAG,"STATE_CONNECTING_SERVICE");
-            connectionFailed();
-            break;
-
-            case STATE_CONNECTED_ACL_ACTIVE:
-                  Log.d(TAG,"STATE_CONNECTED_ACL_ACTIVE");
+                connectionFailed();
+                     break;
+         case STATE_CONNECTING_SERVICE:
+                connectionFailed();
+                   break;
+         case STATE_CONNECTED:
                   switch(mAdapter.getState()) {
 
                     case BluetoothAdapter.STATE_TURNING_OFF:
-            // If it's caused by user turing off BT, we will disconnect this profile too
+                       Log.d(TAG, "BT is being OFF");
+                 // If it's caused by user turing off BT, we will disconnect this profile too
                        onBluetoothOff();
                        break;
                     case BluetoothAdapter.STATE_ON:
                        Log.d(TAG, "Need to reconnect ACL");
-                       setState(STATE_CONNECTED_ACL_LOST);
+                       // low layer will handle it
                        break;
                   }
             break;
@@ -274,14 +270,6 @@ public class HogpConnection {
                 Log.d(TAG,"STATE_DISCONNECTING");
                 disconnectionFinished();
                 break;
-        case STATE_ACL_CONNECTED:
-            Log.d(TAG,"STATE_ACL_CONNECTED");
-            setState(STATE_DISCONNECTED);
-            break;
-        default:
-            setState(STATE_DISCONNECTED);
-            Log.d(TAG, "Default on ACL Disconnected");
-            break;
         }
     }
 
@@ -291,8 +279,9 @@ public class HogpConnection {
         // May need to check the value of "result"
         // actually the result is always 1. So we have to pretend this is normal....
 
+        if(getState() != STATE_CONNECTING_SERVICE)
+            return;
         if (Utils.convertStrToParcelUUID(HID_SERVICE_UUID).equals(serviceUuid)) {
-             Log.d(TAG, "HID_SERVICE_UUID");
 
              if (objectPathArray == null) {
                  Log.e(TAG, "No object paths in the ACTION GATT intent");
@@ -305,33 +294,29 @@ public class HogpConnection {
                    saveService(service);
              }
         } else if (Utils.convertStrToParcelUUID(BATTERY_SERVICE_UUID).equals(serviceUuid)) {
-             Log.d(TAG, "BATTERY_SERVICE_UUID");
-                   if (objectPathArray == null) {
-                         Log.e(TAG, "No object paths in the ACTION GATT intent");
-                        // move on to DI service discovery. Actually it's better to report failure since Battery service is mandatory
-                         setMinorState(STATE_MINOR_CONNECTING_DI_SERVICE);
-                         discoverService(DEVICE_INFORMATION_SERVICE_UUID);
-                         return;
-                        }
+            if (objectPathArray == null) {
+                Log.e(TAG, "No object paths in the ACTION GATT intent");
+                // move on to DI service discovery. Actually it's better to report failure since Battery service is mandatory
+                 setMinorState(STATE_MINOR_CONNECTING_DI_SERVICE);
+                 discoverService(DEVICE_INFORMATION_SERVICE_UUID);
+                 return;
+            }
             for(String objPath :  Arrays.asList(objectPathArray)) {
                 BluetoothBatteryService service = new BluetoothBatteryService(mDevice, serviceUuid, objPath, mListener);
                 saveService(service);
             }
         } else if (Utils.convertStrToParcelUUID(DEVICE_INFORMATION_SERVICE_UUID).equals(serviceUuid)) {
-            Log.d(TAG, "DEVICE_INFORMATION_SERVICE_UUID");
 
-                if (objectPathArray == null) {
-                     Log.e(TAG, "No object paths in the ACTION GATT intent");
+            if (objectPathArray == null) {
+                Log.e(TAG, "No object paths in the ACTION GATT intent");
                 // move on to Scan Parameters service discovery. Actually it's better to report failure since DI service is mandatory
-                     setMinorState(STATE_MINOR_CONNECTING_SP_SERVICE);
-                     discoverService(SCAN_PARAMETERS_SERVICE_UUID);
-                     return;
-                   }
+                setMinorState(STATE_MINOR_CONNECTING_SP_SERVICE);
+                discoverService(SCAN_PARAMETERS_SERVICE_UUID);
+                return;
+            }
             BluetoothDeviceInformationService service = new BluetoothDeviceInformationService(mDevice, serviceUuid, objectPathArray[0], mListener);
             saveService(service);
         } else if (Utils.convertStrToParcelUUID(SCAN_PARAMETERS_SERVICE_UUID).equals(serviceUuid)) {
-            Log.d(TAG, "SCAN_PARAMETERS_SERVICE_UUID");
-
             // this service is optional
             if(objectPathArray != null) {
                 BluetoothScanParametersService service = new BluetoothScanParametersService(mDevice, serviceUuid, objectPathArray[0], mListener);
@@ -344,8 +329,16 @@ public class HogpConnection {
 
     // GATT callback
     private synchronized void connectionFailed() {
-        Log.d(TAG, "connectionFailed");
-        // close all services
+        Log.d(TAG, "connectionFailed : " + mDevice );
+
+    // cancel connection timer
+    if(mTimer != null) {
+            mTimer.cancel();
+         mTimer.purge();
+            mTimer = null;
+        }
+     mAdapter.gattAutoConnectCancel(mPreferredDeviceListCallback, mDevice);
+     // close all services
         if(mServices != null) {
             for(HogpGattService service : mServices) {
                 try {
@@ -354,14 +347,25 @@ public class HogpConnection {
             }
         }
 
-        setState(STATE_DISCONNECTED);
-        notifyConnectionState(false);
+
+       setState(STATE_DISCONNECTED);
+       notifyConnectionState(false);
     }
 
     // GATT callback
     private synchronized void connectionSucceeded() {
-        setState(STATE_CONNECTED_ACL_ACTIVE);
-        notifyConnectionState(true);
+        // cancel connection timer
+        if(mTimer != null) {
+            mTimer.cancel();
+            mTimer.purge();
+            mTimer = null;
+        }
+        if(getState() == STATE_CONNECTING_SERVICE) {
+            setState(STATE_CONNECTED);
+            notifyConnectionState(true);
+        } else {
+            connectionFailed();
+        }
     }
 
     private synchronized void checkAndChangeConnectionParameters() {
@@ -394,7 +398,10 @@ public class HogpConnection {
     }
 
     private void onBluetoothOff() {
-        // close all services
+    // need to remove it from white list; otherwise, when BT off and ON, it may cause crash if remote device is always in advertisng mode
+    mAdapter.gattAutoConnectCancel(mPreferredDeviceListCallback, mDevice);
+
+    // close all services
         if(mServices != null) {
             for(HogpGattService service : mServices) {
                 try {
@@ -438,7 +445,6 @@ public class HogpConnection {
     final String ACTION_STATE_CHANGED = "android.bluetooth.hogp.profile.action.low.CONNECTION_STATE_CHANGED";
 
     private void notifyConnectionState(boolean connected) {
-        Log.d(TAG, "notifyConnected(): " + mDevice.getAddress());
 
         Intent intent = new Intent(ACTION_STATE_CHANGED);
         intent.putExtra(BluetoothDevice.EXTRA_DEVICE, mDevice);
@@ -532,8 +538,11 @@ public class HogpConnection {
 
     private HogpServiceListener mListener = new HogpServiceListener() {
         public void onConnected(BluetoothDevice device) {
-            int minorState = getMinorState();
-            switch(minorState) {
+         if (getState() != STATE_CONNECTING_SERVICE) {
+             return;
+         }
+         int minorState = getMinorState();
+         switch(minorState) {
             case STATE_MINOR_CONNECTING_HID_SERVICE:
                 setMinorState(STATE_MINOR_CONNECTING_BATT_SERVICE);
                 discoverService(BATTERY_SERVICE_UUID);
@@ -565,51 +574,38 @@ public class HogpConnection {
             try{
                 Thread.sleep(30 * 1000);
             }catch(InterruptedException e) {}
-
             checkAndChangeConnectionParameters();
         }
     }
     synchronized void checkConnectionState() {
         int state = getState();
-        switch(state) {
-        case STATE_DISCONNECTED:
-        case STATE_DISCONNECTING:
-        //case STATE_ACL_CONNECTED:
-            // we are connected or connecting, may be by user
-            // do nothing
-            break;
-        case STATE_CONNECTED_ACL_ACTIVE:
-        case STATE_CONNECTED_ACL_LOST:
-        case STATE_CONNECTING_SERVICE:
-            // we already connected, at least for ACL
-            // do nothing
-            break;
-        case STATE_CONNECTING_ACL:
-        case STATE_ACL_CONNECTED:
-            // we have not made the connection ready! report failure
-            Log.d(TAG, "Timeout. Disconnect it");
-            mAdapter.gattAutoConnectCancel(mPreferredDeviceListCallback, mDevice);
+        if(state != STATE_CONNECTED) {
             connectionFailed();
-            break;
         }
-
-        mTimer = null;
     }
 
     class ConnectionTimeoutTask extends TimerTask {
         @Override
         public void run() {
+            mTimer = null;
             checkConnectionState();
         }
     }
 
+    synchronized void checkDisconnectionState() {
+        Log.d(TAG, "checkDisconnectionState(). state: " + getState());
+        if(getState() == STATE_DISCONNECTING) {
+            setState(STATE_DISCONNECTED);
+            notifyConnectionState(false);
+        }
+     }
+
     class DisconnectionTask extends TimerTask {
         @Override
         public void run() {
-            if(STATE_DISCONNECTING == getState()) {
-                setState(STATE_DISCONNECTED);
-                notifyConnectionState(false);
-            }
+            mDisconnectionTimer = null;
+
+        checkDisconnectionState();
         }
     }
 }
