@@ -62,7 +62,6 @@ import android.os.RemoteException;
 import android.util.Log;
 import android.server.IHogpDevice;
 
-
 public class BluetoothHogpManager extends Service {
     private static final String TAG = "BluetoothHogpManager";
     private BluetoothAdapter mAdapter;
@@ -211,16 +210,15 @@ public class BluetoothHogpManager extends Service {
                        int state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.STATE_OFF);
                        switch(state) {
                           case BluetoothAdapter.STATE_TURNING_OFF:
-                               for(HogpConnection connection: mDevices) {
+                               for(HogpConnection connection : mDevices) {
                                    connection.disconnectHogpProfile();
                                }
                                break;
                           case BluetoothAdapter.STATE_OFF:
                                mDevices.clear();
                                break;
-                             }
-                      }
-
+                       }
+            }
         }
     };
 }

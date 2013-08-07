@@ -62,7 +62,7 @@ public class BluetoothBatteryService implements HogpGattService {
 
         try {
             discoverCharacterisitcs();
-        } catch (RemoteException e) {
+        } catch (Exception e) {
             // TODO Auto-generated catch block
             e.printStackTrace();
         }
@@ -71,13 +71,22 @@ public class BluetoothBatteryService implements HogpGattService {
     public void close() {
         if (mDevice != null) {
             Log.d(TAG, "close gattService");
-            try {
-                mGattService.close();
-                mDevice = null;
+             try {
+                mGattService.deregisterWatcher();
             } catch (Exception e) {
                 // TODO Auto-generated catch block
                 e.printStackTrace();
             }
+
+	     try {
+                mGattService.close();
+            } catch (Exception e) {
+                // TODO Auto-generated catch block
+                e.printStackTrace();
+            }
+
+	     mDevice = null;
+	     mGattService = null;
         }
     }
 
@@ -109,11 +118,12 @@ public class BluetoothBatteryService implements HogpGattService {
     // Parameters:
     // objPath - blueZ Object path corresponding to this service
     // uuid - uuid of the service. Why do we need them both??
-    private void discoverCharacterisitcs() throws RemoteException {
+    private void discoverCharacterisitcs() throws Exception {
         Log.d(TAG, "discover characteristics: " + mParcelUuid);
 
         mGattService =
                 new BluetoothGattService(mDevice, mParcelUuid, mObjPath, mGattCallback);
+		 mGattService.registerWatcher();
         // always discover characteristics
         mGattService.discoverCharacteristics();
     }
@@ -139,6 +149,7 @@ public class BluetoothBatteryService implements HogpGattService {
     private final IBluetoothGattProfile.Stub mGattCallback = new IBluetoothGattProfile.Stub() {
         public void onDiscoverCharacteristicsResult(String path, boolean result) {
             Log.d(TAG, "callback onDiscoverCharacteristicsResult : path = " + path + ", result = " + result);
+	     if(mGattService == null) return;
             if (result) {
                 try {
                     mGattService.registerWatcher();

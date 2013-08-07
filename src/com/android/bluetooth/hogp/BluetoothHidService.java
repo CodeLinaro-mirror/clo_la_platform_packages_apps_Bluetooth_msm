@@ -89,8 +89,12 @@ public class BluetoothHidService implements HogpGattService {
     }
 
    private void discoverChars() {
-        mGattService = new BluetoothGattService(mDevice, mServiceUuid, mServiceObjPath, mHidGattCallback);
-        mEnabled = false;
+        try {
+         mGattService = new BluetoothGattService(mDevice, mServiceUuid, mServiceObjPath, mHidGattCallback);
+         mEnabled = false;
+        }catch(Exception e) {
+            e.printStackTrace();
+        }
 
         // let's delay the real start, waitting for report reference.
         new MonitorThread().start();
@@ -107,12 +111,20 @@ public class BluetoothHidService implements HogpGattService {
         if ((mDevice != null)) {
             try {
                 mGattService.deregisterWatcher();
-                mGattService.close();
-                mDevice = null;
             } catch (Exception e) {
                 // TODO Auto-generated catch block
                 e.printStackTrace();
             }
+
+         try {
+                mGattService.close();
+            } catch (Exception e) {
+                // TODO Auto-generated catch block
+                e.printStackTrace();
+            }
+
+         mDevice = null;
+         //mGattService = null;
         }
         if(mUhidDevice != null) {
             mUhidDevice.close();
@@ -127,10 +139,8 @@ public class BluetoothHidService implements HogpGattService {
     private synchronized void checkCharacteristics(ParcelUuid srvUUID) throws RemoteException {
         String[] charObjPathArray = mGattService.getCharacteristics();
         ParcelUuid[] uuids = mGattService.getCharacteristicUuids();
-        if (charObjPathArray == null) {
-            Log.d(TAG, "BlueZ object path array is null!");
+        if (charObjPathArray == null)
             return;
-        }
 
         for(int i = 0; i< charObjPathArray.length; i++) {
         }
@@ -154,15 +164,13 @@ public class BluetoothHidService implements HogpGattService {
     private void getHidInformation(String objPath) {
         byte[] value = mGattService.readCharacteristicRaw(objPath);
         if(value == null) {
-            Log.d(TAG, "Information is null");
+            Log.e(TAG, "Information is null");
             return;
         }
         byte[] information = Utils.convertAsciiStrToByteArray(value);
-        Log.d(TAG, "HID Information: " + information.length);
         int flags = information[3];
         mRemoteWake = ((flags & 0x01) == 0x01);
         mNormallyConnectable = ((flags & 0x02) == 0x02);
-        Log.d(TAG, "RemoteWake: " + mRemoteWake + ", Normally connectable: " + mNormallyConnectable);
     }
 
     private synchronized void setHidReportEnabled(boolean enabled) {
@@ -175,8 +183,6 @@ public class BluetoothHidService implements HogpGattService {
                 continue;
             }
 
-            Log.d(TAG, "Set Client Characteristic Configuration with uuid : " + Utils.convertStrToParcelUUID(HID_REPORT_UUID)
-                  + " and objPath : " + objPath );
             int handle = getReportRefFromCache(objPath);
             int type = (handle >> 8) & 0xFF;
             int id = handle & 0xFF;
@@ -189,30 +195,11 @@ public class BluetoothHidService implements HogpGattService {
                        result = false;
                        e.printStackTrace();
                    }
-               try {
-                    Log.d(TAG, "read inout report. only for certification purpose");
-                     mGattService.readCharacteristicRaw(objPath);
-                   } catch (Exception e) {
-                   result = false;
-                   e.printStackTrace();
-               }
-            } else if(type == REPORT_TYPE_FEATURE) {
-                       try {
-                            byte[] feature = mGattService.readCharacteristicRaw(objPath);
-                            Log.d(TAG, "read feature report. Id: " + id);
-                            Utils.printArray(feature);
-                            mUhidDevice.onReport(REPORT_TYPE_FEATURE, id, feature);
-                           } catch (Exception e) {
-                             result = false;
-                             e.printStackTrace();
-                         }
-                   }
+            }
         }
     }
 
     private String readCharacteristic(String objPath, ParcelUuid charUUID) {
-        Log.d(TAG, "Reading characterisitcs with uuid : " + charUUID
-              + " and objPath : " + objPath);
         byte[] rawValue = mGattService.readCharacteristicRaw(objPath);
         String value = new String(rawValue);
         return value;
@@ -226,7 +213,6 @@ public class BluetoothHidService implements HogpGattService {
         int type = (handle >> 8) & 0xFF;
         int id = handle & 0xFF;
         byte[] value = Utils.convertAsciiStrToByteArray(report.getBytes());
-        Log.d(TAG, "type=" + type + ", id=" + id);
         if(mUhidDevice == null) {
            return;
         }
@@ -244,7 +230,7 @@ public class BluetoothHidService implements HogpGattService {
         mRefCache.put(path, ref);
     }
 
-    private int getReportRefFromCache(String path) {
+    public int getReportRefFromCache(String path) {
         Integer val = mRefCache.get(path);
         return (val == null) ? 0 : val.intValue();
     }
@@ -254,22 +240,17 @@ public class BluetoothHidService implements HogpGattService {
         if(repRef == null) {
             return 0;
         }
-
         int refVal;
-
         try {
             refVal = Integer.parseInt(repRef);
         }catch(NumberFormatException e) {
             Log.e(TAG, e.toString() + ", repRef: " + repRef);
             return 0;
         };
-
-        Log.d(TAG, "getReportReference: refVal=" + refVal + ", path=" + path);
         return refVal;
     }
 
     public void storeReportMap(String objPath) {
-        Log.d(TAG, "getReportMap");
         byte[] rawValue = mGattService.readCharacteristicRaw(objPath);
         if(rawValue == null) {
             Log.d(TAG, "report map is NULL");
@@ -284,13 +265,12 @@ public class BluetoothHidService implements HogpGattService {
     private final IBluetoothGattProfile.Stub mHidGattCallback = new IBluetoothGattProfile.Stub() {
         @Override
         public void onDiscoverCharacteristicsResult(String path, boolean result) {
-            ParcelUuid srvUUID = mGattService.getServiceUuid();
             if (result) {
-                Log.d(TAG, "gattService.getServiceUuid() ======= "
-                        + srvUUID.toString());
                 try {
-                    mGattService.registerWatcher();
-                    checkCharacteristics(srvUUID);
+                    if (mDevice != null) {
+                        ParcelUuid srvUUID = mGattService.getServiceUuid();
+                        checkCharacteristics(srvUUID);
+                    }
                 } catch (Exception e) {
                     e.printStackTrace();
                 }
@@ -302,19 +282,19 @@ public class BluetoothHidService implements HogpGattService {
 
         @Override
         public void onSetCharacteristicValueResult(String path, boolean result) {
+            if (mDevice == null) return;
             ParcelUuid uuid = mGattService.getCharacteristicUuid(path);
-
-            Log.d(TAG, "callback onSetCharacteristicValueResult : path = " + path + ", result = " + result);
-
         }
 
         @Override
         public void onSetCharacteristicCliConfResult(String path, boolean result) {
+            if (mDevice == null) return;
             ParcelUuid uuid = mGattService.getCharacteristicUuid(path);
             }
 
         @Override
         public void onValueChanged(String path, String value) {
+            if (mDevice == null) return;
             if(path == null) return;
             ParcelUuid uuid = mGattService.getCharacteristicUuid(path);
             if(uuid == null) return;
@@ -326,7 +306,9 @@ public class BluetoothHidService implements HogpGattService {
 
         @Override
         public void onUpdateCharacteristicValueResult(String objPath, boolean arg1) {
-            Log.d(TAG, "callback onUpdateCharacteristicValueResult: ");
+            if (mDevice == null) return;
+
+         Log.d(TAG, "callback onUpdateCharacteristicValueResult: ");
 
         }
     };
@@ -371,30 +353,46 @@ public class BluetoothHidService implements HogpGattService {
                 try {
                     Thread.sleep(1000);
                 }catch(InterruptedException e) {}
-
-                if(!mGattService.isDiscoveryDone()) {
-                    continue;
-                }
-                if(checkState()) {
-                   setHidReportEnabled(true);
-                    mUhidDevice = new UhidDevice2(mDeviceListener);
-                    mUhidDevice.open(mReportMap);
-                    mEnabled = true;
-                    mListener.onConnected(mDevice);
-                    return;
-                }
-
-                    mGattService.discoverCharacteristics();
-                }
+                if(checkAndNotify())
+                   break;
+            }
         };
     }
 
+    private synchronized boolean checkAndNotify() {
+
+        if(mDevice == null) return false;
+        if(!mGattService.isDiscoveryDone()) {
+            return false;
+        }
+        if(!checkState()) {
+            mGattService.discoverCharacteristics();
+            return false;
+        }
+
+        // we must not enclosed this part into
+         setHidReportEnabled(true);
+         mUhidDevice = new UhidDevice2(mDeviceListener);
+         mUhidDevice.open(mReportMap);
+         mEnabled = true;
+
+        try {
+            // only at this time, prepare to receive notifications
+            mGattService.registerWatcher();
+        }catch(Exception e) {
+            Log.e(TAG, "Failed to register watcher");
+            // we do nothing here. just wait for timeout in HogpConnection
+        }
+        mListener.onConnected(mDevice);
+        return true;
+    }
+
     // If we already got all necessary information, it will return true; oterwise, false
-    private boolean checkState() {
+    private synchronized boolean checkState() {
         // check if any report reference we already received
         int count = 0;
 
-        if(mReportObjPathes == null)
+        if(mReportObjPathes == null || mReportObjPathes.size() == 0)
             return false;
 
         if(mReportMap == null)
