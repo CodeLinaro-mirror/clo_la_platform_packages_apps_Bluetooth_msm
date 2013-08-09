@@ -136,7 +136,7 @@ public class BluetoothHidService implements HogpGattService {
         return true;
     }
 
-    private synchronized void checkCharacteristics(ParcelUuid srvUUID) throws RemoteException {
+    private void checkCharacteristics(ParcelUuid srvUUID) throws RemoteException {
         String[] charObjPathArray = mGattService.getCharacteristics();
         ParcelUuid[] uuids = mGattService.getCharacteristicUuids();
         if (charObjPathArray == null)
