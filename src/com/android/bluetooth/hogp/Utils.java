@@ -89,18 +89,20 @@ public class Utils {
     public static void printArray(byte[] a) {
         int total, count;
         StringBuffer buf;
+        int tmp;
         for(total =0; total < a.length; ) {
             buf = new StringBuffer();
             for(count = 0; count < 16 && total < a.length; count++, total++) {
                 buf.append(a[total]);
                 buf.append(' ');
+                tmp = a[total] & 0xFF;
+                buf.append(Integer.toString((tmp >>4), 16)); // hi part
+                buf.append(Integer.toString(tmp & 0x0F, 16)); // lo part
+                buf.append(' ');
+
             }
 
             Log.d(TAG, buf.toString());
-            count++;
-            if(count == 16) {
-                count = 0;
-            }
         }
     }
 }

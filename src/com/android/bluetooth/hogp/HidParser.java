@@ -104,7 +104,7 @@ public class HidParser {
                 }
             }
 
-            if (DEBUG) Log.d(TAG, "item " + mItem + ", value " + mValue);
+            if (DEBUG) Log.d(TAG, "item " + mItem + ", value " + mValue + ", mCount " + mCount);
 
             switch(mItem & ITEM_MASK) {
                 case FEATURE:
@@ -113,10 +113,11 @@ public class HidParser {
                     found = true;
                     if (mCount == 0) {
                         mCount = mReportCount;
+                        Log.d(TAG,  "report count: " + mCount);
                     }
                     data.mType = mItem & ITEM_MASK;
                     data.mAttribute = mValue;
-                    mCount--;
+                    if(mCount > 0) mCount--;
                     break;
 
                 case REPORT_ID:
@@ -130,6 +131,13 @@ public class HidParser {
                 case REPORT_COUNT:
                     mReportCount = mValue;
                     break;
+
+                case LONG :
+                    /* can't handle long items, but should at least skip them */
+                    int sizeOfLongItem = mValue & 0xFF;
+                    for(int i = 0; i < sizeOfLongItem; i++) {
+                         mReportBuffer.get();
+                    }
 
                 default:
                     break;
