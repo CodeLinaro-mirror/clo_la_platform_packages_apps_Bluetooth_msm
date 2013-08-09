@@ -54,6 +54,8 @@ public class UhidDevice2 {
     public boolean open(byte[] reportDesc) {
         if(reportDesc == null)
             return false;
+        if(DEBUG)
+            Utils.printArray(reportDesc);
         mOutputReportSize = getOutputReportSizeByParser(reportDesc);
         fd = openNative(reportDesc);
         if(fd == -1) {
