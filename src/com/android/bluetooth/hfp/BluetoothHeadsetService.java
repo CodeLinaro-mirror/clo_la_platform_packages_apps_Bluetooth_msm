@@ -191,6 +191,20 @@ public class BluetoothHeadsetService extends Service {
                 BluetoothRemoteHeadset remoteHeadset;
                 BluetoothDevice device = getCurrentDevice();
 
+                if (info.mRemoteDevice.equals(device)) {
+                    if (mConnectThread != null) {
+                        // cancel the connection thread
+                        mConnectThread.interrupt();
+                        try {
+                            mConnectThread.join();
+                        } catch (InterruptedException e) {
+                            Log.e(TAG, "RfcommConnectThread cancelled twice?", e);
+                        }
+                        mDeviceSdpQuery = null;
+                        mConnectThread = null;
+                    }
+                }
+
                 int state = BluetoothProfile.STATE_DISCONNECTED;
                 if (device != null) {
                     state = mRemoteHeadsets.get(device).mState;
@@ -624,6 +638,7 @@ public class BluetoothHeadsetService extends Service {
                 mRemoteHeadsets.get(device).mHeadsetType = type;
                 int channel = device.getServiceChannel(BluetoothUuid.Handsfree);
                 if (mConnectThread != null) {
+                    Log.e(TAG, "Exiting as RfcommConnectThread is running!");
                     return;
                 }
                 mConnectThread = new RfcommConnectThread(device, channel, type);
