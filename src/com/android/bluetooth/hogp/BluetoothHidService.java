@@ -40,6 +40,9 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothGattService;
 import android.bluetooth.IBluetoothGattProfile;
 
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Message;
 import android.os.ParcelUuid;
 import android.os.RemoteException;
 import android.util.Log;
@@ -64,6 +67,11 @@ public class BluetoothHidService implements HogpGattService {
     private static final int HIDP_PROTO_BOOT = 0x00;
     private static final int HIDP_PROTO_REPORT = 0x01;
 
+    private final int MSG_CHARS_DISCOVERED         = 0;
+    private final int MSG_CHAR_VALUE_CHANGED     = 1;
+
+    private final String DATA_NAME_PATH     = "path";
+    private final String DATA_NAME_VALUE     = "value";
 
     private BluetoothDevice mDevice = null;
     private HogpServiceListener mListener = null;
@@ -213,6 +221,7 @@ public class BluetoothHidService implements HogpGattService {
         int type = (handle >> 8) & 0xFF;
         int id = handle & 0xFF;
         byte[] value = Utils.convertAsciiStrToByteArray(report.getBytes());
+        Log.d(TAG, "type=" + type + ", id=" + id);
         if(mUhidDevice == null) {
            return;
         }
@@ -265,43 +274,34 @@ public class BluetoothHidService implements HogpGattService {
     private final IBluetoothGattProfile.Stub mHidGattCallback = new IBluetoothGattProfile.Stub() {
         @Override
         public void onDiscoverCharacteristicsResult(String path, boolean result) {
-            if (result) {
-                try {
-                    if (mDevice != null) {
-                        ParcelUuid srvUUID = mGattService.getServiceUuid();
-                        checkCharacteristics(srvUUID);
-                    }
-                } catch (Exception e) {
-                    e.printStackTrace();
-                }
-            } else {
-                Log.e(TAG, "Discover characterisitcs failed ");
-                mListener.onDisconnected(mDevice);
-            }
+            Message msg = mHandler.obtainMessage();
+            msg.what = MSG_CHARS_DISCOVERED;
+            msg.arg1 = result ? 1 : 0;
+            mHandler.sendMessage(msg);
         }
 
         @Override
         public void onSetCharacteristicValueResult(String path, boolean result) {
             if (mDevice == null) return;
-            ParcelUuid uuid = mGattService.getCharacteristicUuid(path);
+              //ParcelUuid uuid = mGattService.getCharacteristicUuid(path);
+              Log.d(TAG, "callback onSetCharacteristicValueResult : path = " + path + ", result = " + result);
         }
 
         @Override
         public void onSetCharacteristicCliConfResult(String path, boolean result) {
             if (mDevice == null) return;
-            ParcelUuid uuid = mGattService.getCharacteristicUuid(path);
+               //ParcelUuid uuid = mGattService.getCharacteristicUuid(path);
             }
 
         @Override
         public void onValueChanged(String path, String value) {
-            if (mDevice == null) return;
-            if(path == null) return;
-            ParcelUuid uuid = mGattService.getCharacteristicUuid(path);
-            if(uuid == null) return;
-            Log.d(TAG, "callback onValueChanged, uuid: " + uuid.toString() + " value : " + value);
-            if (Utils.convertStrToParcelUUID(HID_REPORT_UUID).toString().equals(uuid.toString())) {
-                processReport(path, value);
-            }
+            Message msg = mHandler.obtainMessage();
+            msg.what = MSG_CHAR_VALUE_CHANGED;
+            Bundle bundle = new Bundle();
+            bundle.putString(DATA_NAME_PATH, path);
+            bundle.putString(DATA_NAME_VALUE, value);
+            msg.setData(bundle);
+            mHandler.sendMessage(msg);
         }
 
         @Override
@@ -412,5 +412,55 @@ public class BluetoothHidService implements HogpGattService {
          // Shall we set one limit to this repeat to avoid infinite loop? To do...
          return (count == mReportObjPathes.size());
     }
+
+    private synchronized void onCharsDiscovered(boolean result) {
+        if (result) {
+            try {
+                if (mDevice != null) {
+                    ParcelUuid srvUUID = mGattService.getServiceUuid();
+                    Log.d(TAG, "gattService.getServiceUuid() ======= "+ srvUUID.toString());
+
+                    checkCharacteristics(srvUUID);
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        } else {
+            Log.e(TAG, "Discover characterisitcs failed ");
+            //mListener.onDisconnected(mDevice);
+        }
+    }
+
+    private synchronized void onCharValueChanged(String path, String value) {
+        if (mDevice == null) return;
+
+        if(path == null) return;
+        ParcelUuid uuid = mGattService.getCharacteristicUuid(path);
+        if(uuid == null) return;
+        Log.d(TAG, "callback onValueChanged, uuid: " + uuid.toString() + " value : " + value);
+        if (Utils.convertStrToParcelUUID(HID_REPORT_UUID).toString().equals(uuid.toString())) {
+            processReport(path, value);
+        }
+    }
+
+    Handler mHandler = new Handler() {
+        @Override
+        public void handleMessage(Message msg) {
+            switch(msg.what) {
+            case MSG_CHARS_DISCOVERED:
+                onCharsDiscovered(msg.arg1 == 1);
+                break;
+            case MSG_CHAR_VALUE_CHANGED:
+                Bundle bundle = msg.getData();
+                String path = bundle.getString(DATA_NAME_PATH);
+                String value = bundle.getString(DATA_NAME_VALUE);
+
+                onCharValueChanged(path, value);
+
+                break;
+            }
+        }
+    };
+
 }
 
