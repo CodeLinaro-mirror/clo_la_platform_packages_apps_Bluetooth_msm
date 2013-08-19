@@ -1471,7 +1471,7 @@ public class BluetoothHandsfree {
 
         log("CLCC response, send update to headset");
         AtCommandResult result = new AtCommandResult(AtCommandResult.UNSOLICITED);
-        if(index == 0){
+        if((index == 0) || isVirtualCallInProgress()){
             Log.d(TAG, "Send OK only");
             sendURC("OK");
             return;
